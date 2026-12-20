@@ -209,18 +209,18 @@ const PHQ = (() => {
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
   const DEFAULT = {
-    wake: "06:00", bed: "23:00", brk: 15, rest: [0],
+    v: 2, wake: "06:00", bed: "23:00", brk: 15, rest: [0],
     blocks: [
       { id: "b1", cat: "bible", name: "Bible reading", min: 30, on: 1 },
       { id: "bf", cat: "meal", name: "Breakfast", min: 30, on: 1 },
       { id: "c1", cat: "claude", name: "Claude study", min: 120, on: 1 },
-      { id: "cp", cat: "chess", name: "Chess puzzles", min: 60, on: 1, kind: "puzzles" },
       { id: "b2", cat: "bible", name: "Bible reading", min: 30, on: 1 },
-      { id: "c2", cat: "claude", name: "Claude study", min: 120, on: 1 },
+      { id: "gy", cat: "gym", name: "Gym", min: 60, on: 1 },
+      { id: "cp", cat: "chess", name: "Chess puzzles", min: 60, on: 1, kind: "puzzles" },
       { id: "lu", cat: "meal", name: "Lunch", min: 45, on: 1 },
       { id: "lb", cat: "free", name: "Play time", min: 60, on: 1 },
+      { id: "c2", cat: "claude", name: "Claude study", min: 120, on: 1 },
       { id: "po", cat: "poppy", name: "Poppy AI study", min: 120, on: 1 },
-      { id: "gy", cat: "gym", name: "Gym", min: 60, on: 1 },
       { id: "b3", cat: "bible", name: "Bible reading", min: 30, on: 1 },
       { id: "di", cat: "meal", name: "Dinner", min: 45, on: 1 },
       { id: "cg", cat: "chess", name: "Chess games + analysis", min: 60, on: 1, kind: "games" },
@@ -230,7 +230,7 @@ const PHQ = (() => {
   };
   const SKEY = "phq-settings-v1";
   const clone = o => JSON.parse(JSON.stringify(o));
-  function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) return s; } catch (e) { } return clone(DEFAULT); }
+  function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; } return s; } } catch (e) { } return clone(DEFAULT); }
   function saveSettings(s) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { } }
   function resetSettings() { try { localStorage.removeItem(SKEY); } catch (e) { } }
   const isDefault = () => { try { return !localStorage.getItem(SKEY); } catch (e) { return true; } };
