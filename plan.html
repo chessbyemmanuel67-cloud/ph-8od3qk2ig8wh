@@ -285,7 +285,7 @@ const PHQ = (() => {
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
   const DEFAULT = {
-    v: 4, wake: "06:00", bed: "23:00", brk: 15, rest: [0], goal: 80, theme: "aurora", sound: 1, nudge: 10,
+    v: 5, wake: "06:00", bed: "23:00", brk: 15, rest: [0], goal: 80, theme: "aurora", sound: 1, nudge: 10,
     buddy: { name: "Sunny", tone: "kind" },
     reasons: ["Tired", "Busy", "Moved it", "Not feeling well", "Forgot"],
     ideas: ["Play a video game", "Call or visit a friend", "Go for a walk outside", "Watch an episode of something", "Play a fun chess variant", "Take a power nap", "Cook something new", "Play football or shoot hoops", "Listen to music, eyes closed", "Board game or cards with family"],
@@ -300,7 +300,8 @@ const PHQ = (() => {
       { id: "gy", cat: "gym", name: "Gym", min: 60, on: 1 },
       { id: "g2", cat: "trip", name: "Travel home", min: 15, on: 1 },
       { id: "g3", cat: "wash", name: "Shower", min: 20, on: 1 },
-      { id: "cp", cat: "chess", name: "Chess puzzles", min: 60, on: 1, kind: "puzzles" },
+      { id: "cp", cat: "chess", name: "Chess puzzles", min: 30, on: 1, kind: "puzzles", nobrk: 1 },
+      { id: "cb", cat: "chess", name: "Chessable study", min: 30, on: 1, kind: "course" },
       { id: "lu", cat: "meal", name: "Lunch", min: 45, on: 1 },
       { id: "lb", cat: "free", name: "Play time", min: 60, on: 1 },
       { id: "c2", cat: "claude", name: "Claude study", min: 120, on: 1 },
@@ -316,7 +317,8 @@ const PHQ = (() => {
   const clone = o => JSON.parse(JSON.stringify(o));
   function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { for (const k in DEFAULT) if (s[k] === undefined) s[k] = clone(DEFAULT[k]); if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; }
       if (s.v === 2) { const gi = s.blocks.findIndex(b => b.id === "gy"); if (gi >= 0 && !s.blocks.some(b => b.id === "g1")) { const D = Object.fromEntries(DEFAULT.blocks.map(b => [b.id, b])); s.blocks.splice(gi + 1, 0, clone(D.g2), clone(D.g3)); s.blocks.splice(gi, 0, clone(D.g1)); } s.v = 3; }
-      if (s.v === 3) { const g3 = s.blocks.find(b => b.id === "g3"); if (g3 && g3.min === 15) g3.min = 20; s.v = 4; } return s; } } catch (e) { } return clone(DEFAULT); }
+      if (s.v === 3) { const g3 = s.blocks.find(b => b.id === "g3"); if (g3 && g3.min === 15) g3.min = 20; s.v = 4; }
+      if (s.v === 4) { const i = s.blocks.findIndex(b => b.id === "cp"); if (i >= 0 && !s.blocks.some(b => b.id === "cb")) { const p = s.blocks[i]; if (p.min === 60) p.min = 30; p.nobrk = 1; s.blocks.splice(i + 1, 0, clone(DEFAULT.blocks.find(b => b.id === "cb"))); } s.v = 5; } return s; } } catch (e) { } return clone(DEFAULT); }
   function saveSettings(s) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { } }
   function resetSettings() { try { localStorage.removeItem(SKEY); } catch (e) { } }
   const isDefault = () => { try { return !localStorage.getItem(SKEY); } catch (e) { return true; } };
@@ -334,7 +336,9 @@ const PHQ = (() => {
       case "gym": return { sub: dur(b.min) + (b.min >= 60 ? " or more" : ""), what: ["Warm up first, then train.", "Drink water. Stretch at the end."], links: [] };
       case "chess": return b.kind === "games"
         ? { sub: ch.games, what: ["Play for 40 min: " + ch.fmt + " games only (" + fmtInfo(ch.fmt).short + "), about " + fmtInfo(ch.fmt).games + " games.", "Then 20 min looking back: replay your games and find where you went wrong.", ch.how, "Then turn on the computer check (on Lichess: Request a computer analysis) and write down one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
-        : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles on Lichess: " + ch.puzzle + ". " + plain(ch.puzzle), ch.w === 0 ? "Look back at your games from this week." : "Chessable: study your " + ch.course + " course. Do one lesson.", "Write down how many puzzles you got right."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
+        : b.kind === "course"
+        ? { sub: ch.course + " course · Chessable", what: [coursePlain(ch.course), "Open your " + ch.course + " course on Chessable and do one lesson, slowly.", "When you finish, tap +1 here or in My progress."], links: [["Open Chessable", "https://www.chessable.com"]], chess: ch }
+        : { sub: ch.puzzle + " · Lichess puzzles", what: ["Warm up: 5 easy puzzles.", "Then puzzles on today's idea: " + ch.puzzle + ". " + plain(ch.puzzle), "Count how many you get right."], links: ch.links, chess: ch };
       case "meal": return { sub: dur(b.min), what: ["Away from the desk. Phone down."], links: [] };
       case "free": return { sub: dur(b.min) + " · games, friends, anything", what: ["Play a game, see friends, nap, walk. Anything that is not work.", "This is part of the plan, not a gap in it."], links: [] };
       default: return { sub: dur(b.min), what: [b.note || "Your own block."], links: [] };
@@ -354,11 +358,11 @@ const PHQ = (() => {
     on.forEach((b, i) => {
       cnt[b.cat] = (cnt[b.cat] || 0) + 1;
       const I = info(b, d, cnt[b.cat], tot[b.cat]);
-      L.push({ s: t, e: t + b.min, cat: b.cat, id: b.id, title: b.name, sub: I.sub, what: I.what, links: I.links, chess: I.chess, tag: tot[b.cat] > 1 ? cnt[b.cat] + " of " + tot[b.cat] : "" });
+      L.push({ s: t, e: t + b.min, cat: b.cat, kind: b.kind, id: b.id, title: b.name, sub: I.sub, what: I.what, links: I.links, chess: I.chess, tag: tot[b.cat] > 1 ? cnt[b.cat] + " of " + tot[b.cat] : "" });
       t += b.min;
       const nx = on[i + 1];
       const calm = c => ["meal", "free", "trip", "wash"].includes(c);
-      if (nx && !calm(b.cat) && !calm(nx.cat) && S.brk > 0) { L.push({ s: t, e: t + S.brk, cat: "rest", title: "Break", sub: S.brk + " min · stand up, water", what: ["Stand up, drink water, look away from screens."], links: [], tag: "" }); t += S.brk; }
+      if (nx && !calm(b.cat) && !calm(nx.cat) && !b.nobrk && S.brk > 0) { L.push({ s: t, e: t + S.brk, cat: "rest", title: "Break", sub: S.brk + " min · stand up, water", what: ["Stand up, drink water, look away from screens."], links: [], tag: "" }); t += S.brk; }
     });
     const sh = shiftOn(d); if (sh && sh.by) { L.forEach(x => { if (x.s >= sh.from) { x.s += sh.by; x.e += sh.by; } }); if (t > sh.from) t += sh.by; L.late = sh; const at = L.findIndex(x => x.s >= sh.from + sh.by); L.splice(at < 0 ? L.length : at, 0, { s: sh.from, e: sh.from + sh.by, cat: "rest", title: "Catching up", sub: "+" + sh.by + " min · you pushed the day later", what: ["Finish what you were on, then start the next block fresh."], links: [], tag: "" }); }
     if (t < bed) L.push({ s: t, e: bed, cat: "free", title: "Evening play time", sub: "Games, friends, family, chill", what: ["Your time: games, friends, family, anything.", "Last 30 min before bed: screens away."], links: [], tag: "" });
@@ -635,7 +639,7 @@ function drawFit() {
     `<b>Same plan Monday to Saturday</b>, just as you said. Only chess changes from day to day. <b>Sunday is chill</b>: no plan, no tracking.`,
     `<b>Time for your life:</b> 1 h of play time after lunch${L.some(x => x.title === "Evening play time") ? ", a free evening" : ""}, and all of Sunday off. To fit them I set 4 Bible readings (the 5th is one tap away in Settings) and lights out at ${S.bed}.`,
     `<b>A ${S.brk}-minute break</b> after every activity. Meals count as breaks, so there is no extra break before or after a meal.`,
-    `<b>Claude: 2 sessions of 2 h. Poppy: one 2 h session.</b> Chess: 1 h puzzles in the morning, 1 h games later.`,
+    `<b>Claude: 2 sessions of 2 h. Poppy: one 2 h session.</b> Chess: 30 min puzzles + 30 min Chessable course in the morning, 1 h games later.`,
     `<b>Gym: ${gym ? dur(gym.e - gym.s) : "off"}</b>, plus 15 min travel each way and a 20 min shower after.`,
   ].map(x => `<li><span>${x}</span></li>`).join("");
   $("#wat").innerHTML = [
@@ -644,7 +648,7 @@ function drawFit() {
     `<b>5 Bible readings</b> instead of 4 costs 45 min of your own time.`,
     sleep < 420 ? `<b>Sleep is under 7 h.</b> That will hurt study and gym. Move bedtime or wake time.` : `<b>Sleep is ${dur(sleep)}.</b> Try to keep the same wake time on Sunday too.`,
   ].map(x => `<li><span>${x}</span></li>`).join("");
-  $("#mini").innerHTML = ["<b>Claude:</b> 1 session (2 h)", "<b>Bible:</b> 2 readings", "<b>Gym:</b> 45 min", "<b>Chess:</b> 1 h puzzles", "<b>Sleep:</b> never less than 7 h"].map(x => `<li><span>${x}</span></li>`).join("");
+  $("#mini").innerHTML = ["<b>Claude:</b> 1 session (2 h)", "<b>Bible:</b> 2 readings", "<b>Gym:</b> 45 min", "<b>Chess:</b> 30 min puzzles", "<b>Sleep:</b> never less than 7 h"].map(x => `<li><span>${x}</span></li>`).join("");
 }
 drawDial(); drawWeek(); drawFit();
 window.onTab = n => { if (n === "24 hours") drawDial(); if (n === "The week") drawWeek(); if (n === "Does it fit?") drawFit(); };
