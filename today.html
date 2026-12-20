@@ -163,6 +163,9 @@ const PHQ = (() => {
     xmark: '<path d="M6 6l12 12M18 6L6 18"/>',
     skip: '<path d="M5 5l9 7-9 7V5z"/><path d="M19 5v14"/>',
     game: '<path d="M7.5 8h9a4.5 4.5 0 0 1 4.3 5.8l-1 3.4a2.4 2.4 0 0 1-4.1 1l-1.9-2.2h-3.6l-1.9 2.2a2.4 2.4 0 0 1-4.1-1l-1-3.4A4.5 4.5 0 0 1 7.5 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.1M17.5 13.5h.1"/>',
+    drop: '<path d="M12 3.5s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/>',
+    gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v7.5h14v-7.5M12 8.5V20M12 8.5S10.5 4 8 4.6c-2 .5-1.4 3.9 4 3.9zM12 8.5S13.5 4 16 4.6c2 .5 1.4 3.9-4 3.9z"/>',
+    trophy: '<path d="M7.5 4.5h9v5a4.5 4.5 0 0 1-9 0v-5zM7.5 6.5H4.5v1.5a3 3 0 0 0 3 3M16.5 6.5h3v1.5a3 3 0 0 1-3 3M12 14v3.5M8.5 20h7M9.5 17.5h5"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   };
   const icon = (k, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || P.info}</svg>`;
@@ -305,8 +308,14 @@ const PHQ = (() => {
     const lvl = Math.floor(Math.sqrt(xp / 120)) + 1, lo = Math.pow(lvl - 1, 2) * 120, hi = Math.pow(lvl, 2) * 120;
     return { streak, best: Math.max(best, streak), xp, lvl, title: TIT[Math.min(TIT.length - 1, lvl - 1)], lvlFrac: (xp - lo) / (hi - lo), toNext: hi - xp, today };
   }
-  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll() })))); }
-  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) { const src = Array.isArray(v.d[k]) ? Object.fromEntries(v.d[k].map(i => [i, { s: "done" }])) : v.d[k]; A[k] = { ...(A[k] || {}), ...src }; } localStorage.setItem(DKEY, JSON.stringify(A)); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
+  const XKEY = "phq-extra-v1";
+  const REWARDS = [{ n: 3, t: "Your favourite snack" }, { n: 7, t: "A long gaming night" }, { n: 14, t: "Buy yourself a new game" }, { n: 30, t: "A day out, anywhere you want" }];
+  const extra = () => { let X; try { X = JSON.parse(localStorage.getItem(XKEY)) || {}; } catch (e) { X = {}; } X.days = X.days || {}; X.rewards = X.rewards || clone(REWARDS); return X; };
+  const saveExtra = X => { try { localStorage.setItem(XKEY, JSON.stringify(X)); } catch (e) { } };
+  const dayExtra = d => extra().days[dkey(d)] || {};
+  function setDayExtra(d, patch) { const X = extra(), k = dkey(d); X.days[k] = { ...(X.days[k] || {}), ...patch }; saveExtra(X); return X.days[k]; }
+  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll(), x: extra() })))); }
+  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) { const src = Array.isArray(v.d[k]) ? Object.fromEntries(v.d[k].map(i => [i, { s: "done" }])) : v.d[k]; A[k] = { ...(A[k] || {}), ...src }; } localStorage.setItem(DKEY, JSON.stringify(A)); } if (v.x) { const X = extra(); X.days = { ...v.x.days, ...X.days }; X.rewards = v.x.rewards || X.rewards; saveExtra(X); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
 
   /* confetti + a soft pop: the little reward when you tick something */
   function burst(x, y, big) {
@@ -346,7 +355,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, GOOD, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, GOOD, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -518,6 +527,43 @@ const PHQ = (() => {
 .di .tick.skipped{border-color:#ffb86b;background:rgba(255,184,107,.18)}.di .tick.skipped .ic{transform:scale(.85);color:#ffb86b}
 .di.skipd .tx b{text-decoration:line-through;text-decoration-color:rgba(255,184,107,.6)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(124,196,255,.45)}50%{box-shadow:0 0 0 5px rgba(124,196,255,0)}}
+
+/* ---------- Wins ---------- */
+.wz{display:grid;grid-template-columns:1.35fr 1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;flex:1;min-height:0}
+.wz>.glass{padding:14px;display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden}
+.wk{grid-row:1/3}
+.wbars{flex:1;min-height:70px;display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end}
+.wbars .col{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;cursor:pointer}
+.wbars .stk{width:100%;max-width:44px;flex:1;display:flex;flex-direction:column-reverse;border-radius:9px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.wbars .stk i{display:block;height:0;transition:height 1s var(--ease)}
+.wbars .stk .d{background:linear-gradient(0deg,#6fe3c5,#a6ef7f)}.wbars .stk .s{background:repeating-linear-gradient(135deg,rgba(255,184,107,.55) 0 5px,rgba(255,184,107,.3) 5px 10px)}
+.wbars b{font-size:10.5px;color:var(--mute);font-weight:800;letter-spacing:.5px}.wbars .col.td b{color:#fff}
+.wsum{display:flex;gap:8px;flex-wrap:wrap}
+.wsum .chip b{font-weight:800}
+.wsay{font-size:13px;line-height:1.45;color:#dfe3ee}
+.moods{display:flex;gap:6px;justify-content:space-between}
+.moods button{flex:1;aspect-ratio:1;max-height:46px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:22px;cursor:pointer;transition:transform .45s var(--spring),background .3s,border-color .3s;display:grid;place-items:center;padding:0}
+.moods button:active{transform:scale(.9)}.moods button.on{background:rgba(180,156,255,.2);border-color:#b49cff;transform:scale(1.08)}
+.wnote{width:100%;resize:none;flex:1;min-height:34px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:#fff;font:inherit;font-size:12.5px;padding:8px 10px}
+.wnote:focus{outline:none;border-color:#b49cff}
+.mhist{display:flex;gap:4px;font-size:11px;color:var(--mute);align-items:center}
+.mhist span{flex:1;text-align:center}
+.cnt{display:flex;align-items:center;gap:10px}
+.cnt .lbl{flex:1;min-width:0}.cnt .lbl b{display:block;font-size:13px}.cnt .lbl span{font-size:11px;color:var(--mute)}
+.cnt .ibox{flex:none}
+.glasses{display:flex;gap:3px}
+.glasses i{width:11px;height:20px;border-radius:2px 2px 4px 4px;border:1.5px solid rgba(124,196,255,.5);position:relative;overflow:hidden;cursor:pointer}
+.glasses i.f::after{content:"";position:absolute;inset:30% 0 0;background:#7cc4ff;animation:fillw .6s var(--ease) both}
+@keyframes fillw{from{transform:translateY(100%)}}
+.stp{display:flex;align-items:center;gap:6px}.stp button{width:30px;height:30px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
+.stp b{min-width:46px;text-align:center;font-size:14px}
+.rew{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+.rw{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);cursor:pointer;font-size:12.5px}
+.rw .n{flex:none;width:34px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:800;background:rgba(255,255,255,.06);color:var(--mute)}
+.rw .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:650;color:#b4bbcf}
+.rw .ic{width:16px;height:16px;flex:none;color:var(--mute)}
+.rw.open{border-color:rgba(243,210,122,.5);background:linear-gradient(90deg,rgba(243,210,122,.14),rgba(255,158,122,.06))}
+.rw.open .n{background:#f3d27a;color:#1a1206}.rw.open .t{color:#fff}.rw.open .ic{color:#f3d27a}
 /* ---------- Settings ---------- */
 .stz{display:grid;grid-template-columns:300px 1fr;gap:12px;flex:1;min-height:0}
 .stl{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
@@ -566,6 +612,7 @@ const PHQ = (() => {
   .bring,.bfire{padding:10px;gap:10px}.bring .rg{width:70px}.bring .rg b{font-size:18px}.flame{width:46px;height:46px}.flame .ic{width:42px;height:42px}.bfire .n{font-size:26px}
   .bring .sub,.bfire .sub{font-size:11px}
   .blist{grid-column:1/3}.tk{grid-template-columns:repeat(3,1fr)}.tki{padding:6px 8px;font-size:11.5px}
+  .wz{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr 1fr}.wk{grid-row:auto;grid-column:1/3}.wz>.glass{padding:10px 12px;gap:7px}.wbars{min-height:64px;max-height:80px}.wsay{font-size:12px}.moods button{max-height:34px;font-size:18px;border-radius:10px}.wnote{min-height:28px;font-size:12px}.wr .rw{padding:4px 8px;font-size:11.5px}.wr .rw .n{height:20px}.wb .cnt .lbl span{display:none}
   .stz{grid-template-columns:1fr}
   .stl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px;padding:10px 12px}
   .stl>.k,.stl .fitv{display:none}
@@ -598,6 +645,15 @@ const PHQ = (() => {
     <div class="glass bring rz" style="--d:1" id="bring"></div>
     <div class="glass bfire rz" style="--d:2" id="bfire"></div>
     <div class="glass blist rz" style="--d:3" id="blist"></div>
+  </div>
+</section>
+
+<section data-tab="Wins" data-desc="Your week at a glance, how today went, water and sleep, and the rewards you unlock with your streak.">
+  <div class="wz">
+    <div class="glass wk rz" id="wweek"></div>
+    <div class="glass wn rz" style="--d:1" id="wnight"></div>
+    <div class="glass wb rz" style="--d:2" id="wbody"></div>
+    <div class="glass wr rz" style="--d:3" id="wrew"></div>
   </div>
 </section>
 
@@ -637,7 +693,7 @@ const PHQ = (() => {
 
 <script>
 (() => {
-const { $, $$, icon, CAT, now, day, chess, hhmm, toMin, dur, durShort, clock, sheet, esc, settings, saveSettings, resetSettings, DEFAULT, clone, doneOn, toggle, tickable, stateOf, setState, logOn, score, stats, burst, exportCode, importCode, DOW3, addDays, weekStart, isRest } = PHQ;
+const { $, $$, icon, CAT, now, day, chess, hhmm, toMin, dur, durShort, clock, sheet, esc, settings, saveSettings, resetSettings, DEFAULT, clone, doneOn, toggle, tickable, stateOf, setState, logOn, dayExtra, setDayExtra, score, stats, burst, exportCode, importCode, DOW3, addDays, weekStart, isRest } = PHQ;
 /* ---------- check-ins: Start -> Done, or Skip with a reason ---------- */
 const ST = x => stateOf(clock(), x.id);
 const isDone = x => ST(x) === "done";
@@ -685,7 +741,7 @@ function drawNow() {
   PHQ.later(() => { const a = card.querySelector(".arc"); if (a) a.style.strokeDashoffset = L * (1 - frac); });
   $("#godet").onclick = () => openBlock(x, c.c);
   const nc = $("#nowci"); if (nc) wireCI(nc, x);
-  const gf = $("#gofocus"); if (gf) gf.onclick = () => { window.PHQgo(3); };
+  const gf = $("#gofocus"); if (gf) gf.onclick = () => { window.PHQgo(4); };
   const nxt = (el, b, lbl) => { if (!b) { el.innerHTML = ""; return; } const cc = C(b), inMin = (b.s - N.m + (N.sleep && N.m > b.s ? 1440 : 0));
     el.style.setProperty("--k", cc.c); el.innerHTML = `<span class="ibox" style="--k:${cc.c}">${icon(cc.i)}</span><div><div class="k">${lbl}</div><b>${esc(b.title)}</b><div class="sub">${esc(b.sub)}</div></div><div class="when"><b>${inMin > 0 ? "in " + durShort(inMin) : "now"}</b><br>at ${hhmm(b.s)}</div>`;
     el.onclick = () => openBlock(b, cc.c); };
@@ -815,7 +871,48 @@ function drawBuddy() {
     <div class="wkd">${wk.map(d => { const s = score(d), td = PHQ.dkey(d) === PHQ.dkey(n0); return `<i class="${td ? "td" : ""} ${s.rest ? "chill" : ""}" title="${DOW3[d.getDay()]}">${s.rest ? "" : `<u style="height:${Math.round(s.frac * 100)}%"></u>`}<b>${s.rest ? "chill" : DOW3[d.getDay()]}</b></i>`; }).join("")}</div>`;
   $$("#blist .tki").forEach(el => el.onclick = () => checkin(T[+el.dataset.i]));
 }
-function refreshAll() { drawNow(); drawDay(); drawBuddy(); }
+
+/* ---------- Wins: week review, night check-in, water + sleep, rewards ---------- */
+const MOODS = ["😫", "😕", "😐", "🙂", "🤩"];
+function drawWins() {
+  const n0 = clock(), ws = weekStart(n0), days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(ws, i)).filter(d => !isRest(d));
+  let D = 0, Sk = 0, T = 0; const why = {}, area = {}, areaSk = {}, areaT = {};
+  const cols = days.map(d => { const sc = score(d), fut = d > n0 && PHQ.dkey(d) !== PHQ.dkey(n0); if (!fut) { D += sc.done; Sk += sc.skipped; T += sc.total; }
+    (sc.T || []).forEach(x => { const g = (sc.G || {})[x.id], a = CAT[x.cat].n; if (!fut) areaT[a] = (areaT[a] || 0) + 1; if (!g) return; if (g.s === "done") area[a] = (area[a] || 0) + 1; if (g.s === "skipped") { areaSk[a] = (areaSk[a] || 0) + 1; if (g.r) why[g.r] = (why[g.r] || 0) + 1; } });
+    return { d, sc, fut }; });
+  const top = o => Object.entries(o).sort((a, b) => b[1] - a[1])[0];
+  const rate = {}; for (const a in area) rate[a] = area[a] / areaT[a]; const rateS = {}; for (const a in areaSk) rateS[a] = areaSk[a] / areaT[a]; const tw = top(why), ta = top(rate), ts = top(rateS), pct = T ? Math.round(D / T * 100) : 0;
+  const line = !D && !Sk ? "Fresh week. Check in on your blocks and this fills up." : `You've done <b>${D}</b> of ${T} blocks so far (${pct} %).` + (ta ? ` Strongest: <b>${esc(ta[0])}</b>.` : "") + (ts ? ` Most skipped: <b>${esc(ts[0])}</b>` + (tw ? `, mostly “${esc(tw[0].toLowerCase())}”.` : ".") : " No skips. Clean week.");
+  $("#wweek").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">This week</div><span class="mute" style="font-size:11.5px">Mon to Sat · Sunday is chill</span></div>
+    <div class="wbars">${cols.map(c => `<div class="col ${PHQ.dkey(c.d) === PHQ.dkey(n0) ? "td" : ""}" data-k="${PHQ.dkey(c.d)}"><div class="stk"><i class="d" data-h="${c.sc.total ? c.sc.done / c.sc.total * 100 : 0}"></i><i class="s" data-h="${c.sc.total ? c.sc.skipped / c.sc.total * 100 : 0}"></i></div><b>${DOW3[c.d.getDay()]}</b></div>`).join("")}</div>
+    <div class="wsum"><span class="chip" style="--k:#a6ef7f">${icon("check")} <span><b>${D}</b> done</span></span><span class="chip" style="--k:#ffb86b">${icon("skip")} <span><b>${Sk}</b> skipped</span></span>${tw ? `<span class="chip" style="--k:#ffb86b">${icon("info")} <span>Top reason: <b>${esc(tw[0])}</b></span></span>` : ""}</div>
+    <div class="wsay">${line}</div>`;
+  PHQ.later(() => $$("#wweek .stk i").forEach(i => i.style.height = i.dataset.h + "%"));
+  $$("#wweek .col").forEach(c => c.onclick = () => { const d = cols.find(z => PHQ.dkey(z.d) === c.dataset.k), G = d.sc.G || {}, X = dayExtra(d.d);
+    sheet(`<div class="sh-top"><span class="sh-ic">${icon("calendar")}</span><div><div class="sh-k">${PHQ.fmtDate ? PHQ.fmtDate(d.d) : c.dataset.k}</div><h3>${d.sc.done} done · ${d.sc.skipped} skipped${X.mood != null ? " · " + MOODS[X.mood] : ""}</h3></div></div><ul class="sh-list" style="margin-top:12px">${(d.sc.T || []).map(x => { const g = G[x.id] || {}; return `<li>${icon(g.s === "done" ? "check" : g.s === "skipped" ? "skip" : "clock")}<span><b style="color:#fff">${esc(x.title)}</b> · ${g.s === "done" ? "done" + (g.at ? " at " + g.at : "") : g.s === "skipped" ? "skipped" + (g.r ? " (" + esc(g.r.toLowerCase()) + ")" : "") : g.s === "started" ? "started, not finished" : "no check-in"}</span></li>`; }).join("")}</ul>${X.note ? `<p class="sub" style="margin-top:10px">“${esc(X.note)}”</p>` : ""}`); });
+  // night check-in
+  const X = dayExtra(n0), last = days.filter(d => d <= n0).map(d => [DOW3[d.getDay()], dayExtra(d).mood]);
+  $("#wnight").innerHTML = `<div class="k">How did today go?</div><div class="moods">${MOODS.map((m, i) => `<button data-m="${i}" class="${X.mood === i ? "on" : ""}" aria-label="Mood ${i + 1} of 5">${m}</button>`).join("")}</div>
+    <textarea class="wnote" id="wnote" rows="2" placeholder="One line: what went well, what to fix tomorrow">${esc(X.note || "")}</textarea>
+    <div class="mhist">${last.map(([d, m]) => `<span>${m != null ? MOODS[m] : "·"}<br>${d}</span>`).join("")}</div>`;
+  $$("#wnight [data-m]").forEach(b => b.onclick = e => { setDayExtra(clock(), { mood: +b.dataset.m }); if (+b.dataset.m >= 3) burst(e.clientX, e.clientY); say(+b.dataset.m >= 3 ? "Love that. Same energy tomorrow." : "Rough one. Tomorrow is a clean slate. Rest well.", +b.dataset.m >= 3 ? "wow" : "meh"); drawWins(); });
+  $("#wnote").onchange = e => setDayExtra(clock(), { note: e.target.value.trim() });
+  // water + sleep
+  const wat = X.water || 0, sl = X.sleep != null ? X.sleep : null, want = Math.round((toMin(settings().wake) + 1440 - toMin(settings().bed)) % 1440 / 30) * 30;
+  $("#wbody").innerHTML = `<div class="k">Body</div>
+    <div class="cnt"><span class="ibox" style="--k:#7cc4ff">${icon("drop")}</span><div class="lbl"><b>Water · ${wat}/8</b><span>Tap a glass</span></div><div class="glasses">${Array.from({ length: 8 }, (_, i) => `<i data-w="${i + 1}" class="${i < wat ? "f" : ""}"></i>`).join("")}</div></div>
+    <div class="cnt"><span class="ibox" style="--k:#8a8ff0">${icon("moon")}</span><div class="lbl"><b>Sleep last night</b><span>Plan: ${dur(want)}</span></div><div class="stp"><button data-s="-30" aria-label="Less sleep">−</button><b>${sl == null ? "—" : durShort(sl)}</b><button data-s="30" aria-label="More sleep">+</button></div></div>`;
+  $$("#wbody [data-w]").forEach(g => g.onclick = e => { const v = +g.dataset.w === wat ? wat - 1 : +g.dataset.w; setDayExtra(clock(), { water: v }); if (v === 8) { burst(e.clientX, e.clientY); say("8 glasses! Hydrated legend.", "wow"); } drawWins(); });
+  $$("#wbody [data-s]").forEach(b => b.onclick = () => { const cur = sl == null ? want : sl; setDayExtra(clock(), { sleep: Math.max(0, Math.min(720, cur + (sl == null ? 0 : +b.dataset.s))) }); drawWins(); });
+  // rewards
+  const st = stats(), XR = PHQ.extra();
+  $("#wrew").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">Rewards</div><span class="mute" style="font-size:11.5px">Streak ${st.streak} · tap to edit</span></div>
+    <div class="rew">${XR.rewards.map((r, i) => `<div class="rw ${st.best >= r.n ? "open" : ""}" data-i="${i}"><span class="n">${r.n}d</span><span class="t">${esc(r.t)}</span>${icon(st.best >= r.n ? "gift" : "trophy")}</div>`).join("")}</div>`;
+  $$("#wrew .rw").forEach(el => el.onclick = () => { const i = +el.dataset.i, r = XR.rewards[i], open = st.best >= r.n;
+    sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#f3d27a">${icon(open ? "gift" : "trophy")}</span><div><div class="sh-k">${r.n}-day streak</div><h3>${open ? "Unlocked! Go enjoy it." : (r.n - st.streak) + " more good days to unlock"}</h3></div></div><p class="sub" style="margin:10px 0 8px">Your reward (change it to anything you like):</p><input class="wnote" id="rwin" value="${esc(r.t)}" style="min-height:38px"><div class="sh-links"><button class="btn" id="rwsave">${icon("check")} Save</button></div>`, "#f3d27a");
+    $("#rwsave").onclick = () => { const X2 = PHQ.extra(); X2.rewards[i].t = $("#rwin").value.trim() || r.t; PHQ.saveExtra(X2); $(".veil").classList.remove("on"); drawWins(); }; });
+}
+function refreshAll() { drawNow(); drawDay(); drawBuddy(); drawWins(); }
 
 /* ---------- Settings ---------- */
 function segPill(seg) { const on = seg && seg.querySelector("button.on"), sp = seg && seg.querySelector(".sp"); if (on && sp) { sp.style.left = on.offsetLeft + "px"; sp.style.width = on.offsetWidth + "px"; } }
@@ -862,9 +959,9 @@ $("#sshare").onclick = () => { const code = exportCode();
   $("#sta").onfocus = e => e.target.select();
   $("#suse").onclick = () => { try { importCode($("#sta").value); SS = settings(); $(".veil").classList.remove("on"); commit(); } catch (e) { $("#sta").style.borderColor = "#ff8a8a"; } }; };
 
-function all() { drawNow(); drawDay(); drawBuddy(); drawFocusOn(); drawSettings(); drawTimer(); }
+function all() { drawNow(); drawDay(); drawBuddy(); drawWins(); drawFocusOn(); drawSettings(); drawTimer(); }
 all();
-window.onTab = name => { if (name === "Now") drawNow(); if (name === "Day") drawDay(); if (name === "Focus") { drawFocusOn(); drawTimer(); } if (name === "Settings") drawSettings(); if (name === "Buddy") drawBuddy(); setTimeout(() => segPill($("#tpre")), 30); };
+window.onTab = name => { if (name === "Now") drawNow(); if (name === "Day") drawDay(); if (name === "Focus") { drawFocusOn(); drawTimer(); } if (name === "Settings") drawSettings(); if (name === "Buddy") drawBuddy(); if (name === "Wins") drawWins(); setTimeout(() => segPill($("#tpre")), 30); };
 window.onResize = () => segPill($("#tpre"));
 setInterval(drawTimer, 1000);
 let lastBlock = -2; setInterval(() => { const n = now(clock()); if (n.i !== lastBlock) { lastBlock = n.i; drawNow(); drawDay(); drawFocusOn(); } else { drawNow(); } }, 30000);

@@ -163,6 +163,9 @@ const PHQ = (() => {
     xmark: '<path d="M6 6l12 12M18 6L6 18"/>',
     skip: '<path d="M5 5l9 7-9 7V5z"/><path d="M19 5v14"/>',
     game: '<path d="M7.5 8h9a4.5 4.5 0 0 1 4.3 5.8l-1 3.4a2.4 2.4 0 0 1-4.1 1l-1.9-2.2h-3.6l-1.9 2.2a2.4 2.4 0 0 1-4.1-1l-1-3.4A4.5 4.5 0 0 1 7.5 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.1M17.5 13.5h.1"/>',
+    drop: '<path d="M12 3.5s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/>',
+    gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v7.5h14v-7.5M12 8.5V20M12 8.5S10.5 4 8 4.6c-2 .5-1.4 3.9 4 3.9zM12 8.5S13.5 4 16 4.6c2 .5 1.4 3.9-4 3.9z"/>',
+    trophy: '<path d="M7.5 4.5h9v5a4.5 4.5 0 0 1-9 0v-5zM7.5 6.5H4.5v1.5a3 3 0 0 0 3 3M16.5 6.5h3v1.5a3 3 0 0 1-3 3M12 14v3.5M8.5 20h7M9.5 17.5h5"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   };
   const icon = (k, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || P.info}</svg>`;
@@ -305,8 +308,14 @@ const PHQ = (() => {
     const lvl = Math.floor(Math.sqrt(xp / 120)) + 1, lo = Math.pow(lvl - 1, 2) * 120, hi = Math.pow(lvl, 2) * 120;
     return { streak, best: Math.max(best, streak), xp, lvl, title: TIT[Math.min(TIT.length - 1, lvl - 1)], lvlFrac: (xp - lo) / (hi - lo), toNext: hi - xp, today };
   }
-  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll() })))); }
-  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) { const src = Array.isArray(v.d[k]) ? Object.fromEntries(v.d[k].map(i => [i, { s: "done" }])) : v.d[k]; A[k] = { ...(A[k] || {}), ...src }; } localStorage.setItem(DKEY, JSON.stringify(A)); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
+  const XKEY = "phq-extra-v1";
+  const REWARDS = [{ n: 3, t: "Your favourite snack" }, { n: 7, t: "A long gaming night" }, { n: 14, t: "Buy yourself a new game" }, { n: 30, t: "A day out, anywhere you want" }];
+  const extra = () => { let X; try { X = JSON.parse(localStorage.getItem(XKEY)) || {}; } catch (e) { X = {}; } X.days = X.days || {}; X.rewards = X.rewards || clone(REWARDS); return X; };
+  const saveExtra = X => { try { localStorage.setItem(XKEY, JSON.stringify(X)); } catch (e) { } };
+  const dayExtra = d => extra().days[dkey(d)] || {};
+  function setDayExtra(d, patch) { const X = extra(), k = dkey(d); X.days[k] = { ...(X.days[k] || {}), ...patch }; saveExtra(X); return X.days[k]; }
+  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll(), x: extra() })))); }
+  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) { const src = Array.isArray(v.d[k]) ? Object.fromEntries(v.d[k].map(i => [i, { s: "done" }])) : v.d[k]; A[k] = { ...(A[k] || {}), ...src }; } localStorage.setItem(DKEY, JSON.stringify(A)); } if (v.x) { const X = extra(); X.days = { ...v.x.days, ...X.days }; X.rewards = v.x.rewards || X.rewards; saveExtra(X); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
 
   /* confetti + a soft pop: the little reward when you tick something */
   function burst(x, y, big) {
@@ -346,7 +355,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, GOOD, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, GOOD, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
