@@ -128,7 +128,7 @@ const PHQ = (() => {
     gym:    { n: "Gym",          c: "#a6ef7f", i: "dumbbell" },
     meal:   { n: "Meal",         c: "#6fe3c5", i: "bowl" },
     rest:   { n: "Break",        c: "#9aa3b8", i: "cup" },
-    free:   { n: "Free time",    c: "#c7b8ff", i: "heart" },
+    free:   { n: "Play time",    c: "#c7b8ff", i: "game" },
     custom: { n: "Your block",   c: "#ffd59a", i: "target" },
     sleep:  { n: "Sleep",        c: "#8a8ff0", i: "moon" },
   };
@@ -159,6 +159,7 @@ const PHQ = (() => {
     warn: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4M12 17v.2"/>',
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    game: '<path d="M7.5 8h9a4.5 4.5 0 0 1 4.3 5.8l-1 3.4a2.4 2.4 0 0 1-4.1 1l-1.9-2.2h-3.6l-1.9 2.2a2.4 2.4 0 0 1-4.1-1l-1-3.4A4.5 4.5 0 0 1 7.5 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.1M17.5 13.5h.1"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   };
   const icon = (k, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || P.info}</svg>`;
@@ -201,7 +202,7 @@ const PHQ = (() => {
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
   const DEFAULT = {
-    wake: "06:00", bed: "22:30", brk: 15,
+    wake: "06:00", bed: "23:00", brk: 15, rest: [0],
     blocks: [
       { id: "b1", cat: "bible", name: "Bible reading", min: 30, on: 1 },
       { id: "bf", cat: "meal", name: "Breakfast", min: 30, on: 1 },
@@ -210,13 +211,14 @@ const PHQ = (() => {
       { id: "b2", cat: "bible", name: "Bible reading", min: 30, on: 1 },
       { id: "c2", cat: "claude", name: "Claude study", min: 120, on: 1 },
       { id: "lu", cat: "meal", name: "Lunch", min: 45, on: 1 },
+      { id: "lb", cat: "free", name: "Play time", min: 60, on: 1 },
       { id: "po", cat: "poppy", name: "Poppy AI study", min: 120, on: 1 },
       { id: "gy", cat: "gym", name: "Gym", min: 60, on: 1 },
       { id: "b3", cat: "bible", name: "Bible reading", min: 30, on: 1 },
-      { id: "cg", cat: "chess", name: "Chess games + analysis", min: 60, on: 1, kind: "games" },
       { id: "di", cat: "meal", name: "Dinner", min: 45, on: 1 },
+      { id: "cg", cat: "chess", name: "Chess games + analysis", min: 60, on: 1, kind: "games" },
       { id: "b4", cat: "bible", name: "Bible reading", min: 30, on: 1 },
-      { id: "b5", cat: "bible", name: "Bible reading", min: 30, on: 1 },
+      { id: "b5", cat: "bible", name: "Bible reading (5th)", min: 30, on: 0 },
     ],
   };
   const SKEY = "phq-settings-v1";
@@ -238,12 +240,15 @@ const PHQ = (() => {
         ? { sub: ch.games, what: [ch.how, "Before the engine, find your own mistakes first.", "Then check with the engine and write one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
         : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles: " + ch.puzzle + ".", "Chessable: " + ch.course + (ch.w === 0 ? "." : " (do the drills too, they are puzzles)."), "Write down today's puzzle score."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
       case "meal": return { sub: dur(b.min), what: ["Away from the desk. Phone down."], links: [] };
+      case "free": return { sub: dur(b.min) + " · games, friends, anything", what: ["Play a game, see friends, nap, walk. Anything that is not work.", "This is part of the plan, not a gap in it."], links: [] };
       default: return { sub: dur(b.min), what: [b.note || "Your own block."], links: [] };
     }
   }
 
   /* ---------- the day plan: blocks in your order, a break after each activity, free time at the end ---------- */
+  const isRest = (d, S = settings()) => (S.rest || [0]).includes(d.getDay());
   function day(d, S = settings()) {
+    if (isRest(d, S)) { const w = toMin(S.wake), b = toMin(S.bed) <= w ? toMin(S.bed) + 1440 : toMin(S.bed); const L = [{ s: w, e: b, cat: "free", title: "Chill day", sub: DOW[d.getDay()] + " · do whatever you want", what: ["No plan and no tracking today.", "Rest, play, church, friends: your call.", "Your streak is safe. Chill days never break it."], links: [], tag: "" }]; L.over = 0; L.bed = b; L.wake = w; L.S = S; L.rest = true; return L; }
     const on = S.blocks.filter(b => b.on), cnt = {}, tot = {}; on.forEach(b => tot[b.cat] = (tot[b.cat] || 0) + 1);
     const L = []; let t = toMin(S.wake); const bed = toMin(S.bed) <= toMin(S.wake) ? toMin(S.bed) + 1440 : toMin(S.bed);
     on.forEach((b, i) => {
@@ -252,9 +257,10 @@ const PHQ = (() => {
       L.push({ s: t, e: t + b.min, cat: b.cat, id: b.id, title: b.name, sub: I.sub, what: I.what, links: I.links, chess: I.chess, tag: tot[b.cat] > 1 ? cnt[b.cat] + " of " + tot[b.cat] : "" });
       t += b.min;
       const nx = on[i + 1];
-      if (nx && b.cat !== "meal" && nx.cat !== "meal" && S.brk > 0) { L.push({ s: t, e: t + S.brk, cat: "rest", title: "Break", sub: S.brk + " min · stand up, water", what: ["Stand up, drink water, look away from screens."], links: [], tag: "" }); t += S.brk; }
+      const calm = c => c === "meal" || c === "free";
+      if (nx && !calm(b.cat) && !calm(nx.cat) && S.brk > 0) { L.push({ s: t, e: t + S.brk, cat: "rest", title: "Break", sub: S.brk + " min · stand up, water", what: ["Stand up, drink water, look away from screens."], links: [], tag: "" }); t += S.brk; }
     });
-    if (t < bed) L.push({ s: t, e: bed, cat: "free", title: "Free time", sub: "Rest, family, wind down", what: ["Your time. Rest is part of the plan.", "Screens away before bed."], links: [], tag: "" });
+    if (t < bed) L.push({ s: t, e: bed, cat: "free", title: "Evening play time", sub: "Games, friends, family, chill", what: ["Your time: games, friends, family, anything.", "Last 30 min before bed: screens away."], links: [], tag: "" });
     L.over = Math.max(0, t - bed); L.bed = bed; L.wake = toMin(S.wake); L.S = S;
     return L;
   }
@@ -268,6 +274,42 @@ const PHQ = (() => {
     return { L, i: -1, cur: { s: L.bed, e: L.wake, cat: "sleep", title: "Sleep", sub: "Wake at " + S.wake, what: [dur(sleepLen) + " of sleep. Phone away from the bed."], links: [], tag: "" }, next: NL[0], after: NL[1], m: mm, left: until, frac: 1 - until / sleepLen, dayFrac: tomorrow ? 1 : 0, sleep: true, nextDay: nd, NL };
   }
   function hours(d, S = settings()) { const L = day(d, S), t = {}; L.forEach(x => { t[x.cat] = (t[x.cat] || 0) + (x.e - x.s); }); t.sleep = 1440 - (L.bed - L.wake); return t; }
+
+  /* ---------- accountability: ticks, streak, level (saved on this device) ---------- */
+  const DKEY = "phq-done-v1";
+  const dkey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const doneAll = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || {}; } catch (e) { return {}; } };
+  const doneOn = d => doneAll()[dkey(d)] || [];
+  function toggle(d, id) { const A = doneAll(), k = dkey(d), L = A[k] || []; const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); else L.push(id); A[k] = L; try { localStorage.setItem(DKEY, JSON.stringify(A)); } catch (e) { } return i < 0; }
+  const tickable = x => x.id && !["rest", "free", "meal"].includes(x.cat);
+  function score(d, S = settings()) { const L = day(d, S); if (L.rest) return { rest: true, done: 0, total: 0, frac: 0 }; const T = L.filter(tickable), D = doneOn(d); const done = T.filter(x => D.includes(x.id)).length; return { rest: false, done, total: T.length, frac: T.length ? done / T.length : 0, T, D }; }
+  const GOOD = .8;   // a day counts for the streak at 80 % of activities ticked
+  function stats(t = clock()) {
+    const S = settings(), A = doneAll(); let streak = 0, best = 0, run = 0, xp = 0;
+    const today = score(t, S), todayGood = !today.rest && today.frac >= GOOD;
+    // walk back from yesterday (today only adds once it is good); chill days are skipped, never break it
+    for (let k = 1; k < 400; k++) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= GOOD) streak++; else break; }
+    if (todayGood) streak++;
+    // xp + best streak over everything stored
+    const keys = Object.keys(A).sort(); let prev = null;
+    keys.forEach(k => { const [y, m, dd] = k.split("-").map(Number), d = new Date(y, m - 1, dd), sc = score(d, S); xp += sc.done * 10 + (sc.total && sc.done === sc.total ? 50 : 0); });
+    for (let k = 120; k >= 0; k--) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= GOOD) { run++; best = Math.max(best, run); } else if (k > 0) run = 0; }
+    const TIT = ["Rookie", "Starter", "Grinder", "Locked in", "Machine", "Beast", "Elite", "Legend"];
+    const lvl = Math.floor(Math.sqrt(xp / 120)) + 1, lo = Math.pow(lvl - 1, 2) * 120, hi = Math.pow(lvl, 2) * 120;
+    return { streak, best: Math.max(best, streak), xp, lvl, title: TIT[Math.min(TIT.length - 1, lvl - 1)], lvlFrac: (xp - lo) / (hi - lo), toNext: hi - xp, today };
+  }
+  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll() })))); }
+  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) A[k] = [...new Set([...(A[k] || []), ...v.d[k]])]; localStorage.setItem(DKEY, JSON.stringify(A)); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
+
+  /* confetti + a soft pop: the little reward when you tick something */
+  function burst(x, y, big) {
+    if (/still/.test(location.search) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const c = document.createElement("canvas"), W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1; c.width = W * dpr; c.height = H * dpr; c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90"; document.documentElement.appendChild(c);
+    const g = c.getContext("2d"); g.scale(dpr, dpr); const cols = ["#8be9d6", "#b49cff", "#f3d27a", "#ff9e7a", "#7cc4ff", "#a6ef7f", "#f58fd4"];
+    const N = big ? 160 : 36, P = Array.from({ length: N }, () => { const a = big ? Math.random() * Math.PI * 2 : -Math.PI / 2 + (Math.random() - .5) * 2.2, v = (big ? 7 : 5) + Math.random() * (big ? 9 : 5); return { x: big ? W / 2 : x, y: big ? H * .45 : y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (big ? 3 : 1), r: 3 + Math.random() * 4, c: cols[Math.random() * cols.length | 0], rot: Math.random() * 6, vr: (Math.random() - .5) * .4, sq: Math.random() < .5 }; });
+    const t0 = performance.now(); (function f(t) { const k = (t - t0) / 1000; g.clearRect(0, 0, W, H); P.forEach(p => { p.vy += .32; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr; g.save(); g.globalAlpha = Math.max(0, 1 - k / (big ? 2.6 : 1.4)); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.c; if (p.sq) g.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); else { g.beginPath(); g.arc(0, 0, p.r / 1.4, 0, 7); g.fill(); } g.restore(); }); if (k < (big ? 2.6 : 1.4)) requestAnimationFrame(f); else c.remove(); })(t0);
+    try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), gg = a.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(big ? 523 : 660, a.currentTime); o.frequency.exponentialRampToValueAtTime(big ? 1046 : 990, a.currentTime + .12); gg.gain.setValueAtTime(.0001, a.currentTime); gg.gain.exponentialRampToValueAtTime(.12, a.currentTime + .02); gg.gain.exponentialRampToValueAtTime(.0001, a.currentTime + (big ? .7 : .3)); o.connect(gg).connect(a.destination); o.start(); o.stop(a.currentTime + .8); } catch (e) { }
+  }
 
   /* ---------- small UI helpers shared by every page ---------- */
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -297,7 +339,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, doneOn, toggle, tickable, score, stats, exportCode, importCode, burst, GOOD, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -391,6 +433,64 @@ const PHQ = (() => {
 .rules{padding:12px 16px;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
 .rules div{display:flex;gap:8px;align-items:center;font-size:12px;color:#c3c9da}
 .rules .ic{width:15px;height:15px;color:var(--a1)}
+/* ---------- Buddy ---------- */
+.bz{display:grid;grid-template-columns:1.15fr 1fr 1fr;grid-template-rows:auto 1fr;gap:12px;flex:1;min-height:0}
+.bud{grid-row:1/3;padding:16px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;overflow:hidden;--m:#8be9d6}
+.orb{position:relative;width:min(150px,30vh);aspect-ratio:1;border-radius:50%;margin-top:6px;background:radial-gradient(circle at 35% 30%,#fff 0,color-mix(in srgb,var(--m) 85%,#fff) 14%,var(--m) 46%,color-mix(in srgb,var(--m) 50%,#1a1040) 100%);box-shadow:0 20px 60px -14px var(--m),inset 0 -12px 30px rgba(0,0,0,.25);animation:bob 4.2s var(--soft) infinite;cursor:pointer;transition:background .8s,box-shadow .8s}
+.orb::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:2px solid color-mix(in srgb,var(--m) 40%,transparent);animation:halo 3.2s var(--ease) infinite}
+@keyframes bob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-8px) scale(1.02,.98)}}
+@keyframes halo{from{transform:scale(.9);opacity:.9}to{transform:scale(1.25);opacity:0}}
+.orb .eyes{position:absolute;left:0;right:0;top:40%;display:flex;justify-content:center;gap:22%}
+.orb .eyes i{width:11%;aspect-ratio:.7;border-radius:50%;background:#14102a;animation:blink 5s infinite;transform-origin:center}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.orb .mouth{position:absolute;left:50%;top:60%;width:24%;height:12%;transform:translateX(-50%);border:3.5px solid #14102a;border-top:0;border-radius:0 0 40px 40px;transition:all .6s var(--spring)}
+.orb.meh .mouth{height:0;border-radius:0;border-bottom-width:3.5px;width:18%}
+.orb.sleepy .eyes i{transform:scaleY(.15);animation:none}
+.orb.wow .mouth{height:22%;width:20%;border-radius:50%;border-top:3.5px solid #14102a}
+.orb.pop{animation:pop .7s var(--spring)}
+@keyframes pop{30%{transform:scale(1.15)}}
+.bubble{position:relative;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-size:14px;font-weight:650;line-height:1.4;color:#eef0f7;max-width:340px}
+.bubble::before{content:"";position:absolute;left:50%;top:-7px;width:12px;height:12px;background:inherit;border-left:1px solid var(--line);border-top:1px solid var(--line);transform:translateX(-50%) rotate(45deg);backdrop-filter:blur(10px)}
+.bubble.swap{animation:din .5s var(--ease) both}
+.bud .acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:auto}
+.bring{padding:14px;display:flex;align-items:center;gap:14px}
+.bring .rg{position:relative;width:96px;aspect-ratio:1;flex:none}
+.bring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.bring .rg div{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.bring .rg b{font-size:24px;font-weight:800;letter-spacing:-.5px;line-height:1}
+.bring .rg span{font-size:10px;color:var(--mute);font-weight:800;letter-spacing:1px}
+.bfire{padding:14px;display:flex;align-items:center;gap:14px;overflow:hidden}
+.flame{position:relative;flex:none;width:64px;height:64px;display:grid;place-items:center;color:#ffb86b}
+.flame .ic{width:56px;height:56px;stroke-width:1.6;filter:drop-shadow(0 0 12px #ff9e5a);animation:flick 1.6s var(--soft) infinite alternate;transform-origin:50% 90%}
+.flame.cold .ic{color:#5d6480;filter:none;animation:none}
+@keyframes flick{0%{transform:scale(1) rotate(-2deg)}100%{transform:scale(1.08,1.12) rotate(2deg)}}
+.bfire .n{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1}
+.lvl{margin-top:8px}
+.lvl .bar-t{height:6px;margin-top:5px}
+.lvl .bar-t i{background:var(--grad)}
+.blist{grid-column:2/4;padding:12px 14px;display:flex;flex-direction:column;gap:9px;min-height:0}
+.tk{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;flex:1;min-height:0;align-content:start;grid-auto-rows:minmax(34px,min(52px,calc((100% - 24px)/4)))}
+.tki{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;cursor:pointer;background:rgba(255,255,255,.035);border:1px solid var(--line);font-size:12px;font-weight:700;min-width:0;transition:transform .45s var(--spring),background .3s,border-color .3s}
+.tki:active{transform:scale(.95)}
+.tki span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tki .bx{flex:none;width:20px;height:20px;border-radius:7px;border:2px solid color-mix(in srgb,var(--k) 60%,transparent);display:grid;place-items:center;transition:all .4s var(--spring)}
+.tki .bx .ic{width:13px;height:13px;stroke-width:3;color:#0b0c1c;transform:scale(0);transition:transform .45s var(--spring)}
+.tki.on{background:color-mix(in srgb,var(--k) 14%,transparent);border-color:color-mix(in srgb,var(--k) 40%,transparent)}
+.tki.on .bx{background:var(--k);border-color:var(--k);box-shadow:0 0 12px -2px var(--k)}
+.tki.on .bx .ic{transform:scale(1)}
+.tki.miss{border-color:rgba(255,184,107,.4)}
+.wkd{display:flex;gap:6px;align-items:center}
+.wkd i{flex:1;height:26px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:10.5px;font-weight:800;color:var(--mute);background:rgba(255,255,255,.04);border:1px solid var(--line);position:relative;overflow:hidden}
+.wkd i u{position:absolute;left:0;bottom:0;right:0;background:linear-gradient(0deg,rgba(166,239,127,.5),rgba(139,233,214,.25));text-decoration:none}
+.wkd i b{position:relative}
+.wkd i.td{border-color:rgba(139,233,214,.6);color:#fff}
+.wkd i.chill{color:#c7b8ff;background:rgba(199,184,255,.08)}
+/* tick button on rows */
+.di .tick{flex:none;width:22px;height:22px;border-radius:7px;border:2px solid color-mix(in srgb,var(--k) 55%,transparent);display:grid;place-items:center;cursor:pointer;transition:all .4s var(--spring)}
+.di .tick .ic{width:13px;height:13px;stroke-width:3;color:#0b0c1c;transform:scale(0);transition:transform .45s var(--spring)}
+.di .tick.on{background:var(--k);border-color:var(--k)}.di .tick.on .ic{transform:scale(1)}
+.di.past.undone .tick{border-color:#ffb86b}
+.di.ticked{opacity:.6}
 /* ---------- Settings ---------- */
 .stz{display:grid;grid-template-columns:300px 1fr;gap:12px;flex:1;min-height:0}
 .stl{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
@@ -434,6 +534,11 @@ const PHQ = (() => {
   .fz{grid-template-columns:1fr 1fr}
   .rules{grid-template-columns:1fr}
   .rules div:nth-child(n+3){display:none}
+  .bz{grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr}
+  .bud{grid-row:1/3;padding:12px}.orb{width:min(110px,22vh)}.bubble{font-size:12.5px;padding:10px 12px}
+  .bring,.bfire{padding:10px;gap:10px}.bring .rg{width:70px}.bring .rg b{font-size:18px}.flame{width:46px;height:46px}.flame .ic{width:42px;height:42px}.bfire .n{font-size:26px}
+  .bring .sub,.bfire .sub{font-size:11px}
+  .blist{grid-column:1/3}.tk{grid-template-columns:repeat(3,1fr)}.tki{padding:6px 8px;font-size:11.5px}
   .stz{grid-template-columns:1fr}
   .stl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px;padding:10px 12px}
   .stl>.k,.stl .fitv{display:none}
@@ -458,6 +563,15 @@ const PHQ = (() => {
 
 <section data-tab="Day" data-desc="Today from 06:00 to lights out. Done blocks fade, the glowing one is now. Tap a block to see exactly what to do.">
   <div class="dcols" id="dcols"></div>
+</section>
+
+<section data-tab="Buddy" data-desc="Your accountability buddy. Tick what you finish, keep the flame alive, level up. Sundays are chill and never break the streak.">
+  <div class="bz">
+    <div class="glass bud rz" id="bud"></div>
+    <div class="glass bring rz" style="--d:1" id="bring"></div>
+    <div class="glass bfire rz" style="--d:2" id="bfire"></div>
+    <div class="glass blist rz" style="--d:3" id="blist"></div>
+  </div>
 </section>
 
 <section data-tab="Focus" data-desc="A focus timer for study and chess. 50 minutes on, 10 off. It keeps running if you switch tabs.">
@@ -496,7 +610,13 @@ const PHQ = (() => {
 
 <script>
 (() => {
-const { $, $$, icon, CAT, now, day, chess, hhmm, toMin, dur, durShort, clock, sheet, blockSheet, esc, settings, saveSettings, resetSettings, DEFAULT, clone } = PHQ;
+const { $, $$, icon, CAT, now, day, chess, hhmm, toMin, dur, durShort, clock, sheet, esc, settings, saveSettings, resetSettings, DEFAULT, clone, doneOn, toggle, tickable, score, stats, burst, exportCode, importCode, DOW3, addDays, weekStart, isRest } = PHQ;
+/* every detail card gets a "Mark done" button when the block can be ticked */
+const isDone = x => doneOn(clock()).includes(x.id);
+function blockSheet(x) { const h = PHQ.blockSheet(x); if (!tickable(x) || N && N.sleep) return h; const on = isDone(x); return h + `<div class="sh-links"><button class="btn${on ? " ghost" : ""}" id="shtick">${icon("check")} ${on ? "Done ✓ (tap to undo)" : "Mark done"}</button></div>`; }
+const _sheet = sheet;
+function openBlock(x, c) { _sheet(blockSheet(x), c); const b = $("#shtick"); if (b) b.onclick = e => { doTick(x, e.clientX, e.clientY); $(".veil").classList.remove("on"); }; }
+function doTick(x, cx, cy) { const was = score(clock()).done, on = toggle(clock(), x.id), sc = score(clock()); if (on) { burst(cx || innerWidth / 2, cy || innerHeight / 2, sc.done === sc.total); say(sc.done === sc.total ? pick(MSG.full) : pick(MSG.tick), "wow"); } refreshAll(); }
 document.querySelectorAll("section").forEach(s => s.innerHTML = s.innerHTML.replace(/__I_(\w+)__/g, (_, k) => icon(k)));
 const C = x => CAT[x.cat];
 let N;
@@ -510,39 +630,45 @@ function drawNow() {
   card.innerHTML = `<div class="nhead"><span class="live"><span class="dot"></span>${N.sleep ? "Rest now" : "Right now"} · ${esc(c.n)}</span><span class="chip" style="--k:${c.c}">${icon("clock")} ${hhmm(x.s)} – ${hhmm(x.e)}</span></div>
     <div class="nbody"><div class="ntxt"><h2>${esc(x.title)}</h2><div class="ns">${esc(x.sub)}</div><ul>${x.what.slice(0, 3).map(w => `<li>${icon("check")}<span>${esc(w)}</span></li>`).join("")}</ul></div>
     <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/><circle class="arc" cx="60" cy="60" r="${R}" fill="none" stroke="${c.c}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.6s var(--ease);filter:drop-shadow(0 0 6px ${c.c})"/></svg><div class="rt"><b>${leftTxt}</b><span>left</span></div></div></div>
-    <div class="nfoot">${N.sleep ? "" : `<button class="btn" id="gofocus">${icon("play")} Start focus</button>`}<button class="btn ghost" id="godet">${icon("info")} Steps${x.links.length ? " + links" : ""}</button><span class="mute">${N.sleep ? "Wake at " + N.L.S.wake : "Day " + Math.round(Math.max(0, Math.min(1, N.dayFrac)) * 100) + "% done"}</span></div>`;
+    <div class="nfoot">${tickable(x) && !N.sleep ? `<button class="btn${isDone(x) ? " ghost" : ""}" id="nowtick">${icon("check")} ${isDone(x) ? "Done ✓" : "Mark done"}</button>` : ""}${N.sleep || !tickable(x) ? "" : `<button class="btn ghost" id="gofocus">${icon("play")} Focus</button>`}<button class="btn ghost" id="godet">${icon("info")} Steps${x.links.length ? " + links" : ""}</button><span class="mute">${N.sleep ? "Wake at " + N.L.S.wake : N.L.rest ? "No tracking today" : score(clock()).done + " of " + score(clock()).total + " done today"}</span></div>`;
   PHQ.later(() => { const a = card.querySelector(".arc"); if (a) a.style.strokeDashoffset = L * (1 - frac); });
-  $("#godet").onclick = () => sheet(blockSheet(x), c.c);
-  const gf = $("#gofocus"); if (gf) gf.onclick = () => { window.PHQgo(2); };
+  $("#godet").onclick = () => openBlock(x, c.c);
+  const nt = $("#nowtick"); if (nt) nt.onclick = e => doTick(x, e.clientX, e.clientY);
+  const gf = $("#gofocus"); if (gf) gf.onclick = () => { window.PHQgo(3); };
   const nxt = (el, b, lbl) => { if (!b) { el.innerHTML = ""; return; } const cc = C(b), inMin = (b.s - N.m + (N.sleep && N.m > b.s ? 1440 : 0));
     el.style.setProperty("--k", cc.c); el.innerHTML = `<span class="ibox" style="--k:${cc.c}">${icon(cc.i)}</span><div><div class="k">${lbl}</div><b>${esc(b.title)}</b><div class="sub">${esc(b.sub)}</div></div><div class="when"><b>${inMin > 0 ? "in " + durShort(inMin) : "now"}</b><br>at ${hhmm(b.s)}</div>`;
-    el.onclick = () => sheet(blockSheet(b), cc.c); };
-  nxt($("#nx1"), N.next, "Next"); nxt($("#nx2"), N.after, "After that");
+    el.onclick = () => openBlock(b, cc.c); };
+  if (N.L.rest && !N.sleep) { const mon = PHQ.addDays(clock(), 1), ML = day(mon), f = ML.find(tickable);
+    $("#nx1").style.setProperty("--k", "#c7b8ff"); $("#nx1").innerHTML = `<span class="ibox" style="--k:#c7b8ff">${icon("game")}</span><div><div class="k">Today</div><b>Games, friends, anything</b><div class="sub">No plan. Rest is part of the plan.</div></div>`; $("#nx1").onclick = () => sheet(`<div class="k">Sunday</div><h2>Chill day</h2><p class="sub">No plan, no tracking. Your streak is safe: chill days never break it.</p>`, "#c7b8ff");
+    $("#nx2").style.setProperty("--k", CAT[f.cat].c); $("#nx2").innerHTML = `<span class="ibox" style="--k:${CAT[f.cat].c}">${icon(CAT[f.cat].i)}</span><div><div class="k">Tomorrow</div><b>${esc(f.title)}</b><div class="sub">Monday starts at ${hhmm(f.s)}</div></div>`; $("#nx2").onclick = () => openBlock(f, CAT[f.cat].c);
+  } else { nxt($("#nx1"), N.next, "Next"); nxt($("#nx2"), N.after, "After that"); }
   // today in numbers: total time per activity + today's chess (the only part that changes)
   const d = N.sleep && N.nextDay && N.m >= N.L.bed ? N.nextDay : clock(), DL = N.sleep && N.NL && N.m >= N.L.bed ? N.NL : N.L, ch = chess(d);
   const tot = {}, cnt = {}; DL.forEach(y => { if (["rest", "free", "meal"].includes(y.cat)) return; tot[y.cat] = (tot[y.cat] || 0) + (y.e - y.s); cnt[y.cat] = (cnt[y.cat] || 0) + 1; });
-  const order = ["claude", "bible", "chess", "poppy", "gym", "custom"].filter(k => tot[k]);
+  DL.forEach(y => { if (y.cat === "free") tot.free = (tot.free || 0) + (y.e - y.s); });
+  const order = ["claude", "bible", "chess", "poppy", "gym", "custom", "free"].filter(k => tot[k]);
   const items = order.map(k => [k, CAT[k].n.replace(" study", ""), k === "bible" ? cnt[k] + " × " + Math.round(tot[k] / cnt[k]) + " min" : durShort(tot[k])]);
   $("#mix").innerHTML = `<div class="k">${d !== clock() && N.sleep ? "Tomorrow" : "Today"} in time</div><div class="mixg">${items.map(([k, t, s], i) => `<span class="chip" data-k="${k}" style="--k:${CAT[k].c}">${icon(CAT[k].i)}<span>${esc(t)} · <b>${esc(s)}</b></span></span>`).join("")}</div>
-    <div class="chs" style="margin-top:auto;font-size:12px;color:#b4bbcf;display:flex;gap:7px;align-items:flex-start;cursor:pointer" id="chs"><span style="color:#7cc4ff;margin-top:1px">${icon("knight")}</span><span><b style="color:#7cc4ff">Chess today, week ${ch.ab}:</b> ${esc(ch.puzzle)} puzzles · Chessable ${esc(ch.course)} · ${esc(ch.games)}</span></div>`;
+    <div class="chs" style="margin-top:auto;font-size:12px;color:#b4bbcf;display:flex;gap:7px;align-items:flex-start;cursor:pointer" id="chs"><span style="color:#7cc4ff;margin-top:1px">${icon("knight")}</span><span>${DL.rest ? `<b style="color:#7cc4ff">Chess today:</b> just for fun, if you feel like it.` : `<b style="color:#7cc4ff">Chess today, week ${ch.ab}:</b> ${esc(ch.puzzle)} puzzles · Chessable ${esc(ch.course)} · ${esc(ch.games)}`}</span></div>`;
   $$("#mix .chip").forEach(c => c.onclick = () => { const k = c.dataset.k, bl = DL.filter(y => y.cat === k); sheet(`<div class="sh-top"><span class="sh-ic" style="--k:${CAT[k].c}">${icon(CAT[k].i)}</span><div><div class="sh-k">Today</div><h3>${CAT[k].n} · ${dur(tot[k])}</h3></div></div><ul class="sh-list" style="margin-top:12px">${bl.map(y => `<li>${icon("clock")}<span><b style="color:#fff">${hhmm(y.s)} – ${hhmm(y.e)}</b> · ${esc(y.title)} · ${esc(y.sub)}</span></li>`).join("")}</ul>`, CAT[k].c); });
-  const cs = $("#chs"); if (cs) cs.onclick = () => { const y = DL.find(z => z.cat === "chess"); if (y) sheet(blockSheet(y), CAT.chess.c); };
+  const cs = $("#chs"); if (cs) cs.onclick = () => { const y = DL.find(z => z.cat === "chess"); if (y) openBlock(y, CAT.chess.c); };
   // strip
   const L2 = N.L, W0 = L2.wake, span = L2.bed - L2.wake;
   $("#strip").innerHTML = `<div class="top"><b>Your day</b><span class="mute" style="font-size:12px">${L2.filter(y => !["rest", "free", "meal"].includes(y.cat)).length} activities · ${L2.filter(y => y.cat === "rest").length} breaks · lights out ${L2.S.bed}</span></div>
     <div class="trk">${L2.map((y, i) => `<div class="seg2 ${y.e <= N.m && !N.sleep ? "past" : ""} ${i === N.i ? "cur" : ""}" data-i="${i}" style="--w:${y.e - y.s};--k:${C(y).c};--i:${i}" title="${hhmm(y.s)} ${esc(y.title)}"></div>`).join("")}
     ${N.sleep ? "" : `<div class="nowm" style="left:${(N.m - W0) / span * 100}%"></div>`}</div>
     <div class="hrs">${[6, 9, 12, 15, 18, 21].filter(h => h * 60 >= W0 && h * 60 < L2.bed).map(h => `<span style="left:${(h * 60 - W0) / span * 100}%">${String(h).padStart(2, "0")}:00</span>`).join("")}</div>`;
-  $$("#strip .seg2").forEach(s => s.onclick = () => { const y = L2[+s.dataset.i]; sheet(blockSheet(y), C(y).c); });
+  $$("#strip .seg2").forEach(s => s.onclick = () => { const y = L2[+s.dataset.i]; openBlock(y, C(y).c); });
 }
 
 /* ---------- Day ---------- */
 function drawDay() {
   const n = now(clock()), L = n.L, half = Math.ceil(L.length / 2);
-  const row = (y, i) => { const c = C(y), past = !n.sleep && y.e <= n.m, cur = i === n.i; return `<div class="di ${past ? "past" : ""} ${cur ? "cur" : ""} ${y.cat === "rest" && !cur ? "brk" : ""}" data-i="${i}" style="--k:${c.c}"><span class="tm">${hhmm(y.s)}</span><span class="ib">${icon(past ? "check" : c.i)}</span><span class="tx"><b>${y.cat === "rest" && !cur ? esc(y.title + " · " + durShort(y.e - y.s)) : esc(y.title)}</b><span>${esc(y.sub)}</span></span><span class="du">${durShort(y.e - y.s)}</span></div>`; };
+  const D = doneOn(clock());
+  const row = (y, i) => { const c = C(y), past = !n.sleep && y.e <= n.m, cur = i === n.i; return `<div class="di ${past ? "past" : ""} ${tickable(y) && !D.includes(y.id) ? "undone" : ""} ${D.includes(y.id) ? "ticked" : ""} ${cur ? "cur" : ""} ${y.cat === "rest" && !cur ? "brk" : ""}" data-i="${i}" style="--k:${c.c}"><span class="tm">${hhmm(y.s)}</span><span class="ib">${icon(c.i)}</span><span class="tx"><b>${y.cat === "rest" && !cur ? esc(y.title + " · " + durShort(y.e - y.s)) : esc(y.title)}</b><span>${esc(y.sub)}</span></span><span class="du">${durShort(y.e - y.s)}</span>${tickable(y) ? `<span class="tick ${D.includes(y.id) ? "on" : ""}" data-t="${i}" role="checkbox" aria-checked="${D.includes(y.id)}" aria-label="Done">${icon("check")}</span>` : ""}</div>`; };
   const col = (lbl, arr, off) => `<div class="glass dcol rz" style="--d:${off ? 1 : 0}"><div class="k">${lbl}</div><div class="dl">${arr.map((y, j) => row(y, j + off)).join("")}</div></div>`;
   $("#dcols").innerHTML = col("Morning", L.slice(0, half), 0) + col("Afternoon + evening", L.slice(half), half);
-  $$("#dcols .di").forEach(r => r.onclick = () => { const y = L[+r.dataset.i]; sheet(blockSheet(y), C(y).c); });
+  $$("#dcols .di").forEach(r => r.onclick = e => { const y = L[+r.dataset.i], tk = e.target.closest(".tick"); if (tk) { e.stopPropagation(); doTick(y, e.clientX, e.clientY); return; } openBlock(y, C(y).c); });
 }
 
 /* ---------- Focus timer (saved on this device, survives tab changes and reloads) ---------- */
@@ -578,20 +704,72 @@ function drawFocusOn() {
   $("#fon").innerHTML = `<div class="k" style="color:${c.c}">${x === n.cur ? "Focus on now" : "Next focus block · " + hhmm(x.s)}</div><div class="h3" style="font-size:18px">${esc(x.title)}</div><div class="sub" style="color:${c.c};font-weight:700">${esc(x.sub)}</div><ul>${x.what.slice(0, 3).map(w => `<li>${icon("check")}<span>${esc(w)}</span></li>`).join("")}</ul>`;
 }
 
+/* ---------- Buddy ---------- */
+const MSG = {
+  tick: ["Yes! One more down.", "That's how it's done.", "Nice. Keep the run going.", "Locked in. Next one.", "Another win. Love it."],
+  full: ["FULL DAY! Every single block. You're on fire.", "100 %. That's a perfect day. Go enjoy your evening."],
+  morning: ["Morning! First up: {next}. Let's start strong.", "New day, clean slate. {next} first."],
+  track: ["{done} of {total} done. Next win: {next}.", "You're on track. {next} is next.", "Steady. {done} down, {left} to go."],
+  behind: ["You've got {miss} not ticked yet. Did them? Tap them. If not, no stress: just win the next one.", "A bit behind ({miss} open). One block at a time. {next} is next."],
+  play: ["Play time! Games, friends, anything. You earned it.", "Go have fun. Work can wait. Back at {nextAt}."],
+  chill: ["Sunday = chill day. No plan, no tracking. Do whatever you want.", "It's chill day. Rest, play, recharge. Your streak is safe."],
+  night: ["Sleep well. Tomorrow starts with {next}.", "Good night. Big day tomorrow."],
+};
+let MI = 0; const pick = a => a[(MI++ + new Date().getHours()) % a.length];
+function fill(s, o) { return s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? ""); }
+function say(txt, mood) { const b = $("#bubble"), o = $("#orb"); if (!b) return; b.classList.remove("swap"); void b.offsetWidth; b.textContent = txt; b.classList.add("swap"); if (mood) { o.className = "orb " + mood + " pop"; setTimeout(() => o.classList.remove("pop"), 700); } }
+function mood() {
+  const n = now(clock()), sc = score(clock()), past = sc.T ? sc.T.filter(x => x.e <= n.m && !sc.D.includes(x.id)) : [];
+  const nx = n.L.slice(Math.max(0, n.i)).find(y => tickable(y) && !(sc.D || []).includes(y.id));
+  const o = { done: sc.done, total: sc.total, left: sc.total - sc.done, miss: past.length, next: nx ? nx.title : "rest", nextAt: n.next ? hhmm(n.next.s) : "" };
+  if (n.L.rest) return ["chill", "#c7b8ff", fill(pick(MSG.chill), o)];
+  if (n.sleep) { const t = n.NL && n.NL.find(tickable); o.next = t ? t.title.toLowerCase() : "a fresh start"; return ["sleepy", "#8a8ff0", fill(pick(MSG.night), o)]; }
+  if (sc.total && sc.done === sc.total) return ["wow", "#a6ef7f", pick(MSG.full)];
+  if (n.cur.cat === "free") return ["", "#c7b8ff", fill(pick(MSG.play), o)];
+  if (past.length >= 2) return ["meh", "#ffb86b", fill(pick(MSG.behind), o)];
+  if (sc.done === 0 && n.m < n.L.wake + 120) return ["", "#8be9d6", fill(pick(MSG.morning), o)];
+  return ["", "#8be9d6", fill(pick(MSG.track), o)];
+}
+function drawBuddy() {
+  const [md, col, txt] = mood(), st = stats(), sc = st.today;
+  $("#bud").style.setProperty("--m", col);
+  $("#bud").innerHTML = `<div class="k">Your buddy</div><div class="orb ${md}" id="orb"><div class="eyes"><i></i><i></i></div><div class="mouth"></div></div><div class="bubble" id="bubble">${esc(txt)}</div>
+    <div class="acts">${sc.rest ? "" : `<button class="btn" id="bnext">${icon("check")} Tick what I did</button>`}<button class="btn ghost" id="bcheer">${icon("spark")} Hype me up</button></div>`;
+  $("#orb").onclick = () => { $("#orb").classList.add("pop"); setTimeout(() => $("#orb").classList.remove("pop"), 700); };
+  $("#bcheer").onclick = e => { const H = ["You said you'd do it. Now do it. You've got this.", "Every block you finish is a vote for who you want to be.", "Small wins every day beat big plans. Go get the next one.", "Future you is already proud. Don't let him down.", "Champions do the boring stuff on the days they don't feel like it."]; say(pick(H), "wow"); burst(e.clientX, e.clientY); };
+  const bn = $("#bnext"); if (bn) bn.onclick = () => $("#blist .tki:not(.on)") ? $("#blist .tki:not(.on)").animate([{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }], { duration: 500, easing: "cubic-bezier(.34,1.56,.64,1)" }) : say("All done already. Legend.", "wow");
+  // today ring
+  const R = 40, L = 2 * Math.PI * R, fr = sc.rest ? 0 : sc.frac;
+  $("#bring").innerHTML = `<div class="rg"><svg viewBox="0 0 96 96"><defs><linearGradient id="rgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be9d6"/><stop offset="1" stop-color="#b49cff"/></linearGradient></defs><circle cx="48" cy="48" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/><circle class="ra" cx="48" cy="48" r="${R}" fill="none" stroke="url(#rgg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.4s var(--ease)"/></svg><div><b>${sc.rest ? "—" : sc.done + "/" + sc.total}</b><span>TODAY</span></div></div>
+    <div><div class="k">Today</div><div class="h3">${sc.rest ? "Chill day" : Math.round(fr * 100) + "% done"}</div><div class="sub">${sc.rest ? "No tracking on Sundays." : fr >= PHQ.GOOD ? "Streak day locked in." : "Tick " + Math.max(0, Math.ceil(PHQ.GOOD * sc.total) - sc.done) + " more to keep the streak."}</div></div>`;
+  PHQ.later(() => { const a = $("#bring .ra"); if (a) a.style.strokeDashoffset = fr ? L * (1 - fr) : L; if (!fr) a.style.opacity = 0; });
+  $("#bfire").innerHTML = `<div class="flame ${st.streak ? "" : "cold"}">${icon("flame")}</div><div style="min-width:0;flex:1"><div class="n">${st.streak}</div><div class="sub">day streak · best ${st.best}</div>
+    <div class="lvl"><div class="k" style="color:#b49cff">Level ${st.lvl} · ${st.title}</div><div class="bar-t"><i data-w="${Math.round(st.lvlFrac * 100)}"></i></div></div></div>`;
+  PHQ.later(() => $$("#bfire i[data-w]").forEach(i => i.style.width = Math.max(3, i.dataset.w) + "%"));
+  // checklist + week
+  const n0 = clock(), ws = weekStart(n0), wk = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(ws, i));
+  const D = doneOn(n0), T = sc.T || [], nm = n0.getHours() * 60 + n0.getMinutes();
+  $("#blist").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">${sc.rest ? "Nothing to tick today" : "Tap to tick"}</div><span class="mute" style="font-size:11.5px">+10 XP each · +50 for a full day</span></div>
+    <div class="tk">${sc.rest ? `<div class="sub" style="grid-column:1/-1">Enjoy your Sunday. Tracking starts again on Monday.</div>` : T.map((x, i) => `<div class="tki ${D.includes(x.id) ? "on" : ""} ${!D.includes(x.id) && x.e <= nm ? "miss" : ""}" data-i="${i}" style="--k:${CAT[x.cat].c}"><span class="bx">${icon("check")}</span><span>${esc(x.title.replace(" + analysis", ""))}${x.tag ? " " + x.tag.split(" of")[0] : ""}</span></div>`).join("")}</div>
+    <div class="wkd">${wk.map(d => { const s = score(d), td = PHQ.dkey(d) === PHQ.dkey(n0); return `<i class="${td ? "td" : ""} ${s.rest ? "chill" : ""}" title="${DOW3[d.getDay()]}">${s.rest ? "" : `<u style="height:${Math.round(s.frac * 100)}%"></u>`}<b>${s.rest ? "chill" : DOW3[d.getDay()]}</b></i>`; }).join("")}</div>`;
+  $$("#blist .tki").forEach(el => el.onclick = e => doTick(T[+el.dataset.i], e.clientX, e.clientY));
+}
+function refreshAll() { drawNow(); drawDay(); drawBuddy(); }
+
 /* ---------- Settings ---------- */
 function segPill(seg) { const on = seg && seg.querySelector("button.on"), sp = seg && seg.querySelector(".sp"); if (on && sp) { sp.style.left = on.offsetLeft + "px"; sp.style.width = on.offsetWidth + "px"; } }
 let SS = settings();
-const commit = () => { saveSettings(SS); drawSettings(); drawNow(); drawDay(); drawFocusOn(); };
+const commit = () => { saveSettings(SS); drawSettings(); drawNow(); drawDay(); drawBuddy(); drawFocusOn(); };
 const stepper = (val, dn, up) => `<button data-a="-" aria-label="Less">−</button><b>${val}</b><button data-a="+" aria-label="More">+</button>`;
 function drawSettings() {
   const L = day(clock(), SS);
   $$(".stl .stp").forEach(el => { const f = el.dataset.f; el.innerHTML = stepper(f === "brk" ? SS.brk + " min" : SS[f]);
     el.onclick = e => { const a = e.target.closest("button"); if (!a) return; const sg = a.dataset.a === "+" ? 1 : -1;
       if (f === "brk") SS.brk = Math.max(0, Math.min(30, SS.brk + sg * 5)); else SS[f] = hhmm(toMin(SS[f]) + sg * 15); commit(); }; });
-  const free = L.find(y => y.cat === "free"), sleep = 1440 - (L.bed - L.wake), fv = $("#fitv");
+  const frees = L.filter(y => y.cat === "free"), freeMin = frees.reduce((a, y) => a + y.e - y.s, 0), free = frees.length ? { s: 0, e: freeMin } : null, sleep = 1440 - (L.bed - L.wake), fv = $("#fitv");
   if (L.over) { fv.style.setProperty("--k", "#ff8a8a"); fv.innerHTML = `${icon("warn")}<span><b>It does not fit.</b> Your day runs ${dur(L.over)} past lights out. Make a block shorter, turn one off, or go to bed later.</span>`; }
-  else { fv.style.setProperty("--k", sleep < 420 ? "#ffb86b" : "#a6ef7f"); fv.innerHTML = `${icon(sleep < 420 ? "warn" : "check")}<span><b>It fits.</b> Free time at the end: ${free ? dur(free.e - free.s) : "none"}. Sleep: ${dur(sleep)}${sleep < 420 ? " (less than 7 h, careful)" : ""}.</span>`; }
-  const fm = $("#fitmini"); fm.style.setProperty("--k", L.over ? "#ff8a8a" : "#a6ef7f"); fm.innerHTML = L.over ? icon("warn") + " Does not fit: " + dur(L.over) + " too long" : icon("check") + " Fits · " + (free ? dur(free.e - free.s) : "0 min") + " free · sleep " + dur(sleep);
+  else { fv.style.setProperty("--k", sleep < 420 ? "#ffb86b" : "#a6ef7f"); fv.innerHTML = `${icon(sleep < 420 ? "warn" : "check")}<span><b>It fits.</b> Play time: ${free ? dur(freeMin) : "none"}. Sleep: ${dur(sleep)}${sleep < 420 ? " (less than 7 h, careful)" : ""}.</span>`; }
+  const fm = $("#fitmini"); fm.style.setProperty("--k", L.over ? "#ff8a8a" : "#a6ef7f"); fm.innerHTML = L.over ? icon("warn") + " Does not fit: " + dur(L.over) + " too long" : icon("check") + " Fits · " + (free ? dur(freeMin) : "0 min") + " play time · sleep " + dur(sleep);
   const rows = Math.ceil(SS.blocks.length / 2); $("#sgrid").style.setProperty("--rows", rows);
   $("#sgrid").innerHTML = SS.blocks.map((b, i) => `<div class="sb ${b.on ? "" : "off"}" data-i="${i}" style="--k:${CAT[b.cat].c}"><span class="mv"><button data-a="up" aria-label="Move up">▲</button><button data-a="dn" aria-label="Move down">▼</button></span><span class="ib">${icon(CAT[b.cat].i)}</span><span class="n" data-a="name">${esc(b.name)}</span><span class="stp">${stepper(b.min >= 60 ? durShort(b.min) : b.min + "m")}</span><button class="tg ${b.on ? "on" : ""}" data-a="tog" aria-label="On or off"></button></div>`).join("");
   $$("#sgrid .sb").forEach(r => r.onclick = e => { const a = e.target.closest("[data-a]"); if (!a) return; const i = +r.dataset.i, b = SS.blocks[i];
@@ -616,16 +794,16 @@ function renameSheet(i) {
 $("#sadd").onclick = () => renameSheet(null);
 $("#sreset").onclick = () => { sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#ffb86b">${icon("reset")}</span><div><div class="sh-k">Reset</div><h3>Go back to the original plan?</h3></div></div><p class="sh-sub">Your changes on this device will be lost.</p><div class="sh-links"><button class="btn" id="rok">${icon("reset")} Yes, reset</button></div>`, "#ffb86b");
   $("#rok").onclick = () => { resetSettings(); SS = clone(DEFAULT); $(".veil").classList.remove("on"); commit(); resetSettings(); }; };
-$("#sshare").onclick = () => { const code = btoa(unescape(encodeURIComponent(JSON.stringify(SS))));
+$("#sshare").onclick = () => { const code = exportCode();
   sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#8be9d6">${icon("out")}</span><div><div class="sh-k">Same plan on your other device</div><h3>Copy, then paste there</h3></div></div>
-    <p class="sh-sub" style="font-weight:500;color:#c8cede">Settings save on each device. To copy them: select all the code below and copy it. On the other device open Settings → Move to iPad, paste it in the box and tap Use this code.</p>
+    <p class="sh-sub" style="font-weight:500;color:#c8cede">Your settings and ticks save on each device. To move them: copy all the code below. On the other device open Settings, tap Move to iPad, paste it in the box and tap Use this code.</p>
     <textarea class="ta" id="sta" spellcheck="false">${code}</textarea><div class="sh-links"><button class="btn" id="suse">${icon("check")} Use this code</button></div>`, "#8be9d6");
   $("#sta").onfocus = e => e.target.select();
-  $("#suse").onclick = () => { try { const v = JSON.parse(decodeURIComponent(escape(atob($("#sta").value.trim())))); if (!v.blocks) throw 0; SS = v; $(".veil").classList.remove("on"); commit(); } catch (e) { $("#sta").style.borderColor = "#ff8a8a"; } }; };
+  $("#suse").onclick = () => { try { importCode($("#sta").value); SS = settings(); $(".veil").classList.remove("on"); commit(); } catch (e) { $("#sta").style.borderColor = "#ff8a8a"; } }; };
 
-function all() { drawNow(); drawDay(); drawFocusOn(); drawSettings(); drawTimer(); }
+function all() { drawNow(); drawDay(); drawBuddy(); drawFocusOn(); drawSettings(); drawTimer(); }
 all();
-window.onTab = name => { if (name === "Now") drawNow(); if (name === "Day") drawDay(); if (name === "Focus") { drawFocusOn(); drawTimer(); } if (name === "Settings") drawSettings(); setTimeout(() => segPill($("#tpre")), 30); };
+window.onTab = name => { if (name === "Now") drawNow(); if (name === "Day") drawDay(); if (name === "Focus") { drawFocusOn(); drawTimer(); } if (name === "Settings") drawSettings(); if (name === "Buddy") drawBuddy(); setTimeout(() => segPill($("#tpre")), 30); };
 window.onResize = () => segPill($("#tpre"));
 setInterval(drawTimer, 1000);
 let lastBlock = -2; setInterval(() => { const n = now(clock()); if (n.i !== lastBlock) { lastBlock = n.i; drawNow(); drawDay(); drawFocusOn(); } else { drawNow(); } }, 30000);

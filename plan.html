@@ -128,7 +128,7 @@ const PHQ = (() => {
     gym:    { n: "Gym",          c: "#a6ef7f", i: "dumbbell" },
     meal:   { n: "Meal",         c: "#6fe3c5", i: "bowl" },
     rest:   { n: "Break",        c: "#9aa3b8", i: "cup" },
-    free:   { n: "Free time",    c: "#c7b8ff", i: "heart" },
+    free:   { n: "Play time",    c: "#c7b8ff", i: "game" },
     custom: { n: "Your block",   c: "#ffd59a", i: "target" },
     sleep:  { n: "Sleep",        c: "#8a8ff0", i: "moon" },
   };
@@ -159,6 +159,7 @@ const PHQ = (() => {
     warn: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4M12 17v.2"/>',
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    game: '<path d="M7.5 8h9a4.5 4.5 0 0 1 4.3 5.8l-1 3.4a2.4 2.4 0 0 1-4.1 1l-1.9-2.2h-3.6l-1.9 2.2a2.4 2.4 0 0 1-4.1-1l-1-3.4A4.5 4.5 0 0 1 7.5 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.1M17.5 13.5h.1"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   };
   const icon = (k, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || P.info}</svg>`;
@@ -201,7 +202,7 @@ const PHQ = (() => {
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
   const DEFAULT = {
-    wake: "06:00", bed: "22:30", brk: 15,
+    wake: "06:00", bed: "23:00", brk: 15, rest: [0],
     blocks: [
       { id: "b1", cat: "bible", name: "Bible reading", min: 30, on: 1 },
       { id: "bf", cat: "meal", name: "Breakfast", min: 30, on: 1 },
@@ -210,13 +211,14 @@ const PHQ = (() => {
       { id: "b2", cat: "bible", name: "Bible reading", min: 30, on: 1 },
       { id: "c2", cat: "claude", name: "Claude study", min: 120, on: 1 },
       { id: "lu", cat: "meal", name: "Lunch", min: 45, on: 1 },
+      { id: "lb", cat: "free", name: "Play time", min: 60, on: 1 },
       { id: "po", cat: "poppy", name: "Poppy AI study", min: 120, on: 1 },
       { id: "gy", cat: "gym", name: "Gym", min: 60, on: 1 },
       { id: "b3", cat: "bible", name: "Bible reading", min: 30, on: 1 },
-      { id: "cg", cat: "chess", name: "Chess games + analysis", min: 60, on: 1, kind: "games" },
       { id: "di", cat: "meal", name: "Dinner", min: 45, on: 1 },
+      { id: "cg", cat: "chess", name: "Chess games + analysis", min: 60, on: 1, kind: "games" },
       { id: "b4", cat: "bible", name: "Bible reading", min: 30, on: 1 },
-      { id: "b5", cat: "bible", name: "Bible reading", min: 30, on: 1 },
+      { id: "b5", cat: "bible", name: "Bible reading (5th)", min: 30, on: 0 },
     ],
   };
   const SKEY = "phq-settings-v1";
@@ -238,12 +240,15 @@ const PHQ = (() => {
         ? { sub: ch.games, what: [ch.how, "Before the engine, find your own mistakes first.", "Then check with the engine and write one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
         : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles: " + ch.puzzle + ".", "Chessable: " + ch.course + (ch.w === 0 ? "." : " (do the drills too, they are puzzles)."), "Write down today's puzzle score."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
       case "meal": return { sub: dur(b.min), what: ["Away from the desk. Phone down."], links: [] };
+      case "free": return { sub: dur(b.min) + " · games, friends, anything", what: ["Play a game, see friends, nap, walk. Anything that is not work.", "This is part of the plan, not a gap in it."], links: [] };
       default: return { sub: dur(b.min), what: [b.note || "Your own block."], links: [] };
     }
   }
 
   /* ---------- the day plan: blocks in your order, a break after each activity, free time at the end ---------- */
+  const isRest = (d, S = settings()) => (S.rest || [0]).includes(d.getDay());
   function day(d, S = settings()) {
+    if (isRest(d, S)) { const w = toMin(S.wake), b = toMin(S.bed) <= w ? toMin(S.bed) + 1440 : toMin(S.bed); const L = [{ s: w, e: b, cat: "free", title: "Chill day", sub: DOW[d.getDay()] + " · do whatever you want", what: ["No plan and no tracking today.", "Rest, play, church, friends: your call.", "Your streak is safe. Chill days never break it."], links: [], tag: "" }]; L.over = 0; L.bed = b; L.wake = w; L.S = S; L.rest = true; return L; }
     const on = S.blocks.filter(b => b.on), cnt = {}, tot = {}; on.forEach(b => tot[b.cat] = (tot[b.cat] || 0) + 1);
     const L = []; let t = toMin(S.wake); const bed = toMin(S.bed) <= toMin(S.wake) ? toMin(S.bed) + 1440 : toMin(S.bed);
     on.forEach((b, i) => {
@@ -252,9 +257,10 @@ const PHQ = (() => {
       L.push({ s: t, e: t + b.min, cat: b.cat, id: b.id, title: b.name, sub: I.sub, what: I.what, links: I.links, chess: I.chess, tag: tot[b.cat] > 1 ? cnt[b.cat] + " of " + tot[b.cat] : "" });
       t += b.min;
       const nx = on[i + 1];
-      if (nx && b.cat !== "meal" && nx.cat !== "meal" && S.brk > 0) { L.push({ s: t, e: t + S.brk, cat: "rest", title: "Break", sub: S.brk + " min · stand up, water", what: ["Stand up, drink water, look away from screens."], links: [], tag: "" }); t += S.brk; }
+      const calm = c => c === "meal" || c === "free";
+      if (nx && !calm(b.cat) && !calm(nx.cat) && S.brk > 0) { L.push({ s: t, e: t + S.brk, cat: "rest", title: "Break", sub: S.brk + " min · stand up, water", what: ["Stand up, drink water, look away from screens."], links: [], tag: "" }); t += S.brk; }
     });
-    if (t < bed) L.push({ s: t, e: bed, cat: "free", title: "Free time", sub: "Rest, family, wind down", what: ["Your time. Rest is part of the plan.", "Screens away before bed."], links: [], tag: "" });
+    if (t < bed) L.push({ s: t, e: bed, cat: "free", title: "Evening play time", sub: "Games, friends, family, chill", what: ["Your time: games, friends, family, anything.", "Last 30 min before bed: screens away."], links: [], tag: "" });
     L.over = Math.max(0, t - bed); L.bed = bed; L.wake = toMin(S.wake); L.S = S;
     return L;
   }
@@ -268,6 +274,42 @@ const PHQ = (() => {
     return { L, i: -1, cur: { s: L.bed, e: L.wake, cat: "sleep", title: "Sleep", sub: "Wake at " + S.wake, what: [dur(sleepLen) + " of sleep. Phone away from the bed."], links: [], tag: "" }, next: NL[0], after: NL[1], m: mm, left: until, frac: 1 - until / sleepLen, dayFrac: tomorrow ? 1 : 0, sleep: true, nextDay: nd, NL };
   }
   function hours(d, S = settings()) { const L = day(d, S), t = {}; L.forEach(x => { t[x.cat] = (t[x.cat] || 0) + (x.e - x.s); }); t.sleep = 1440 - (L.bed - L.wake); return t; }
+
+  /* ---------- accountability: ticks, streak, level (saved on this device) ---------- */
+  const DKEY = "phq-done-v1";
+  const dkey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const doneAll = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || {}; } catch (e) { return {}; } };
+  const doneOn = d => doneAll()[dkey(d)] || [];
+  function toggle(d, id) { const A = doneAll(), k = dkey(d), L = A[k] || []; const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); else L.push(id); A[k] = L; try { localStorage.setItem(DKEY, JSON.stringify(A)); } catch (e) { } return i < 0; }
+  const tickable = x => x.id && !["rest", "free", "meal"].includes(x.cat);
+  function score(d, S = settings()) { const L = day(d, S); if (L.rest) return { rest: true, done: 0, total: 0, frac: 0 }; const T = L.filter(tickable), D = doneOn(d); const done = T.filter(x => D.includes(x.id)).length; return { rest: false, done, total: T.length, frac: T.length ? done / T.length : 0, T, D }; }
+  const GOOD = .8;   // a day counts for the streak at 80 % of activities ticked
+  function stats(t = clock()) {
+    const S = settings(), A = doneAll(); let streak = 0, best = 0, run = 0, xp = 0;
+    const today = score(t, S), todayGood = !today.rest && today.frac >= GOOD;
+    // walk back from yesterday (today only adds once it is good); chill days are skipped, never break it
+    for (let k = 1; k < 400; k++) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= GOOD) streak++; else break; }
+    if (todayGood) streak++;
+    // xp + best streak over everything stored
+    const keys = Object.keys(A).sort(); let prev = null;
+    keys.forEach(k => { const [y, m, dd] = k.split("-").map(Number), d = new Date(y, m - 1, dd), sc = score(d, S); xp += sc.done * 10 + (sc.total && sc.done === sc.total ? 50 : 0); });
+    for (let k = 120; k >= 0; k--) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= GOOD) { run++; best = Math.max(best, run); } else if (k > 0) run = 0; }
+    const TIT = ["Rookie", "Starter", "Grinder", "Locked in", "Machine", "Beast", "Elite", "Legend"];
+    const lvl = Math.floor(Math.sqrt(xp / 120)) + 1, lo = Math.pow(lvl - 1, 2) * 120, hi = Math.pow(lvl, 2) * 120;
+    return { streak, best: Math.max(best, streak), xp, lvl, title: TIT[Math.min(TIT.length - 1, lvl - 1)], lvlFrac: (xp - lo) / (hi - lo), toNext: hi - xp, today };
+  }
+  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll() })))); }
+  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) A[k] = [...new Set([...(A[k] || []), ...v.d[k]])]; localStorage.setItem(DKEY, JSON.stringify(A)); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
+
+  /* confetti + a soft pop: the little reward when you tick something */
+  function burst(x, y, big) {
+    if (/still/.test(location.search) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const c = document.createElement("canvas"), W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1; c.width = W * dpr; c.height = H * dpr; c.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90"; document.documentElement.appendChild(c);
+    const g = c.getContext("2d"); g.scale(dpr, dpr); const cols = ["#8be9d6", "#b49cff", "#f3d27a", "#ff9e7a", "#7cc4ff", "#a6ef7f", "#f58fd4"];
+    const N = big ? 160 : 36, P = Array.from({ length: N }, () => { const a = big ? Math.random() * Math.PI * 2 : -Math.PI / 2 + (Math.random() - .5) * 2.2, v = (big ? 7 : 5) + Math.random() * (big ? 9 : 5); return { x: big ? W / 2 : x, y: big ? H * .45 : y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (big ? 3 : 1), r: 3 + Math.random() * 4, c: cols[Math.random() * cols.length | 0], rot: Math.random() * 6, vr: (Math.random() - .5) * .4, sq: Math.random() < .5 }; });
+    const t0 = performance.now(); (function f(t) { const k = (t - t0) / 1000; g.clearRect(0, 0, W, H); P.forEach(p => { p.vy += .32; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr; g.save(); g.globalAlpha = Math.max(0, 1 - k / (big ? 2.6 : 1.4)); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.c; if (p.sq) g.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); else { g.beginPath(); g.arc(0, 0, p.r / 1.4, 0, 7); g.fill(); } g.restore(); }); if (k < (big ? 2.6 : 1.4)) requestAnimationFrame(f); else c.remove(); })(t0);
+    try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), gg = a.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(big ? 523 : 660, a.currentTime); o.frequency.exponentialRampToValueAtTime(big ? 1046 : 990, a.currentTime + .12); gg.gain.setValueAtTime(.0001, a.currentTime); gg.gain.exponentialRampToValueAtTime(.12, a.currentTime + .02); gg.gain.exponentialRampToValueAtTime(.0001, a.currentTime + (big ? .7 : .3)); o.connect(gg).connect(a.destination); o.start(); o.stop(a.currentTime + .8); } catch (e) { }
+  }
 
   /* ---------- small UI helpers shared by every page ---------- */
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -297,7 +339,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, doneOn, toggle, tickable, score, stats, exportCode, importCode, burst, GOOD, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -390,12 +432,14 @@ const PHQ = (() => {
 (() => {
 const { $, $$, icon, CAT, day, hhmm, dur, durShort, clock, sheet, blockSheet, esc, settings, toMin } = PHQ;
 document.querySelectorAll("section").forEach(s => s.innerHTML = s.innerHTML.replace(/__I_(\w+)__/g, (_, k) => icon(k)));
-const ORDER = ["claude", "poppy", "chess", "bible", "gym", "custom", "meal", "rest", "free", "sleep"];
-const NAME = { rest: "Breaks", meal: "Meals", free: "Free time", sleep: "Sleep", claude: "Claude study", poppy: "Poppy AI study" };
+const ORDER = ["claude", "poppy", "chess", "bible", "gym", "custom", "free", "meal", "rest", "sleep"];
+const NAME = { rest: "Short breaks", meal: "Meals", free: "Play time", sleep: "Sleep", claude: "Claude study", poppy: "Poppy AI study" };
+const workDay = () => { let d = clock(); for (let k = 0; k < 7 && PHQ.isRest(d); k++) d = PHQ.addDays(d, 1); return d; };
+const activeDays = () => 7 - (settings().rest || [0]).length;
 function totals(L) { const t = {}; L.forEach(x => { t[x.cat] = (t[x.cat] || 0) + (x.e - x.s); }); t.sleep = 1440 - (L.bed - L.wake); return t; }
 
 function drawDial() {
-  const S = settings(), L = day(clock(), S), R = 118, cx = 150, cy = 150;
+  const S = settings(), L = day(workDay(), S), R = 118, cx = 150, cy = 150;
   const pt = (m, r) => { const a = m / 1440 * 2 * Math.PI - Math.PI / 2; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
   const arc = (s, e, r) => { const gap = 1.4, [x1, y1] = pt(s + gap, r), [x2, y2] = pt(e - gap, r), big = (e - s) > 720 ? 1 : 0; return `M${x1.toFixed(1)} ${y1.toFixed(1)}A${r} ${r} 0 ${big} 1 ${x2.toFixed(1)} ${y2.toFixed(1)}`; };
   const sl = 1440 - (L.bed - L.wake);
@@ -410,42 +454,43 @@ function drawDial() {
   PHQ.later(() => $$("#dial .arc").forEach(p => p.style.strokeDashoffset = 0));
   $$("#dial .arc").forEach(p => p.addEventListener("click", () => { const x = all[+p.dataset.i]; sheet(blockSheet(x), CAT[x.cat].c); }));
   const t = totals(L), keys = ORDER.filter(k => t[k]), mx = Math.max(...keys.map(k => t[k]));
-  $("#lgs").textContent = "Every day · " + S.wake + " to " + S.bed;
+  $("#lgs").textContent = "Monday to Saturday · " + S.wake + " to " + S.bed + " · Sunday is chill";
   $("#lgl").innerHTML = keys.map(k => `<div class="lr" data-k="${k}" style="--k:${CAT[k].c}"><span class="ib">${icon(CAT[k].i)}</span><span class="nm">${NAME[k] || CAT[k].n}<span class="bar-t"><i style="background:${CAT[k].c}" data-w="${t[k] / mx * 100}"></i></span></span><span class="hv">${dur(t[k])}</span></div>`).join("");
   PHQ.later(() => $$("#lgl i[data-w]").forEach(i => i.style.width = i.dataset.w + "%"));
   $$("#lgl .lr").forEach(r => r.onclick = () => { const k = r.dataset.k, bl = all.filter(x => x.cat === k); sheet(`<div class="sh-top"><span class="sh-ic" style="--k:${CAT[k].c}">${icon(CAT[k].i)}</span><div><div class="sh-k">Every day</div><h3>${NAME[k] || CAT[k].n} · ${dur(t[k])}</h3></div></div><ul class="sh-list" style="margin-top:12px">${bl.map(x => `<li>${icon("clock")}<span><b style="color:#fff">${hhmm(x.s)} – ${hhmm(x.e)}</b> · ${esc(x.title)}</span></li>`).join("")}</ul>`, CAT[k].c); });
 }
 
 function drawWeek() {
-  const L = day(clock()), d = totals(L), t = {}; for (const k in d) t[k] = d[k] * 7;
+  const L = day(workDay()), d = totals(L), t = {}, AD = activeDays(); for (const k in d) t[k] = d[k] * AD; t.sleep = d.sleep * 7; t.free = (t.free || 0) + (7 - AD) * (L.bed - L.wake);
   const keys = ["claude", "poppy", "chess", "bible", "gym", "custom", "free", "sleep"].filter(k => t[k]), mx = Math.max(...keys.map(k => t[k]));
   $("#tot").innerHTML = `<div class="k" style="margin-bottom:2px">Hours per week</div>` + keys.map(k => `<div class="tr" style="--k:${CAT[k].c}"><span class="nm">${icon(CAT[k].i)} ${NAME[k] || CAT[k].n}</span><span class="bx"><i data-w="${t[k] / mx * 100}"></i></span><b data-v="${t[k] / 60}">0</b></div>`).join("");
   PHQ.later(() => { $$("#tot i[data-w]").forEach(i => i.style.width = i.dataset.w + "%"); $$("#tot b[data-v]").forEach(b => PHQ.countUp(b, +b.dataset.v, 1300, v => (Math.round(v * 2) / 2) + " h")); });
   const nB = L.filter(x => x.cat === "bible").length, nC = L.filter(x => x.cat === "chess").length;
-  const bigs = [["claude", Math.round((t.claude || 0) / 60) + " h", "of Claude study a week."], ["bible", String(nB * 7), "Bible readings a week."], ["chess", "7", "different chess days: puzzles, Chessable and games all change."], ["gym", String(L.filter(x => x.cat === "gym").length * 7), "gym sessions a week."]];
+  const bigs = [["claude", Math.round((t.claude || 0) / 60) + " h", "of Claude study a week."], ["bible", String(nB * AD), "Bible readings a week."], ["chess", String(AD), "different chess days: puzzles, Chessable and games all change."], ["free", "1", "whole chill day (Sunday) + play time every day."]];
   $("#bign").innerHTML = bigs.map(([k, n, s]) => `<div class="bn" style="--k:${CAT[k].c}"><b>${n}</b><span>${s}</span></div>`).join("");
 }
 
 function drawFit() {
-  const S = settings(), L = day(clock(), S), t = totals(L), free = L.find(x => x.cat === "free"), act = L.filter(x => !["rest", "free", "meal"].includes(x.cat));
+  const S = settings(), L = day(workDay(), S), t = totals(L), fr = L.filter(x => x.cat === "free"), frMin = fr.reduce((a, x) => a + x.e - x.s, 0), free = fr.length ? { s: 0, e: frMin } : null, act = L.filter(x => !["rest", "free", "meal"].includes(x.cat));
   const work = act.reduce((a, x) => a + x.e - x.s, 0), fits = !L.over, sleep = t.sleep;
-  $("#vbig").innerHTML = fits ? (free && free.e - free.s >= 45 ? `Yes, it <em>fits</em>.` : `It fits, <em>just</em>.`) : `No, it <em style="background:linear-gradient(100deg,#ff8a8a,#ffb86b);-webkit-background-clip:text;background-clip:text">does not fit</em>.`;
+  $("#vbig").innerHTML = fits ? (frMin >= 90 ? `Yes, it <em>fits</em>, with time for your life.` : `It fits, <em>just</em>.`) : `No, it <em style="background:linear-gradient(100deg,#ff8a8a,#ffb86b);-webkit-background-clip:text;background-clip:text">does not fit</em>.`;
   $("#vb").style.background = fits ? "" : "linear-gradient(135deg,#ff8a8a,#ffb86b)"; $("#vb").innerHTML = icon(fits ? "check" : "warn");
   $("#vtxt").textContent = fits
-    ? `Awake ${dur(L.bed - L.wake)} (${S.wake} to ${S.bed}). Activities ${dur(work)}, meals ${dur(t.meal || 0)}, ${L.filter(x => x.cat === "rest").length} breaks of ${S.brk} min = ${dur(t.rest || 0)}. That leaves ${free ? dur(free.e - free.s) : "no"} free time at the end, and ${dur(sleep)} of sleep.`
+    ? `Awake ${dur(L.bed - L.wake)} (${S.wake} to ${S.bed}). Activities ${dur(work)}, meals ${dur(t.meal || 0)}, ${L.filter(x => x.cat === "rest").length} breaks of ${S.brk} min = ${dur(t.rest || 0)}. Your own time: ${free ? dur(frMin) : "none"} (${fr.map(x => x.title.split(" ·")[0].toLowerCase() + " " + dur(x.e - x.s)).join(" + ")}), and ${dur(sleep)} of sleep.`
     : `Your day runs ${dur(L.over)} past lights out (${S.bed}). In Settings: make a block shorter, turn one off, or move bedtime later.`;
   const gym = L.find(x => x.cat === "gym"), lastB = L.filter(x => x.cat === "bible").slice(-1)[0];
   $("#dec").innerHTML = [
-    `<b>Same day, every day</b>, just as you said. Only chess changes from day to day.`,
+    `<b>Same plan Monday to Saturday</b>, just as you said. Only chess changes from day to day. <b>Sunday is chill</b>: no plan, no tracking.`,
+    `<b>Time for your life:</b> 1 h of play time after lunch, a free evening, and all of Sunday off. To fit them I set 4 Bible readings (the 5th is one tap away in Settings) and lights out at ${S.bed}.`,
     `<b>A ${S.brk}-minute break</b> after every activity. Meals count as breaks, so there is no extra break before or after a meal.`,
     `<b>Claude: 2 sessions of 2 h. Poppy: one 2 h session.</b> Chess: 1 h puzzles in the morning, 1 h games later.`,
-    `<b>Gym: ${gym ? dur(gym.e - gym.s) : "off"}</b>. Travel to the gym is not in this time. If you need it, add it in Settings.`,
+    `<b>Gym: ${gym ? dur(gym.e - gym.s) : "off"}</b>, travel not included (add it in Settings if you need it).`,
   ].map(x => `<li><span>${x}</span></li>`).join("");
   $("#wat").innerHTML = [
-    free && free.e - free.s < 90 ? `<b>Only ${dur(free.e - free.s)} spare.</b> Anything extra (a longer gym, travel) comes out of this.` : `<b>To add something</b>, take it from your free time at the end.`,
+    `<b>Want more time off?</b> Turning off one Bible reading gives 45 min. Poppy 2 h → 1 h 30 gives 30 min. Lights out 23:30 gives 30 min (but sleep drops to 6 h 30).`,
     `<b>Gym "1 hour or more"</b>: every extra 15 min pushes the rest of the day 15 min later.`,
-    lastB ? `<b>Last Bible reading ends ${hhmm(lastB.e)}.</b> On a tired day, that is the one to skip.` : `<b>No Bible reading set.</b> Turn one on in Settings.`,
-    sleep < 420 ? `<b>Sleep is under 7 h.</b> That will hurt study and gym. Move bedtime or wake time.` : `<b>Sleep is ${dur(sleep)}.</b> Keep the same times every day, even Sunday.`,
+    `<b>5 Bible readings</b> instead of 4 costs 45 min of your own time.`,
+    sleep < 420 ? `<b>Sleep is under 7 h.</b> That will hurt study and gym. Move bedtime or wake time.` : `<b>Sleep is ${dur(sleep)}.</b> Try to keep the same wake time on Sunday too.`,
   ].map(x => `<li><span>${x}</span></li>`).join("");
   $("#mini").innerHTML = ["<b>Claude:</b> 1 session (2 h)", "<b>Bible:</b> 2 readings", "<b>Gym:</b> 45 min", "<b>Chess:</b> 1 h puzzles", "<b>Sleep:</b> never less than 7 h"].map(x => `<li><span>${x}</span></li>`).join("");
 }
