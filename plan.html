@@ -172,6 +172,23 @@ const PHQ = (() => {
   const icon = (k, cls = "") => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k] || P.info}</svg>`;
 
   /* ---------- dates ---------- */
+
+  /* time formats in plain English: "3+0" = 3 minutes each, 0 seconds added per move */
+  function fmtInfo(f) {
+    const m = /(\d+)\s*\+\s*(\d+)/.exec(f || ""); if (!m) return { short: f || "", kind: "", long: [], games: 0 };
+    const min = +m[1], inc = +m[2], base = min + inc * 40 / 60;
+    const kind = base < 3 ? "Bullet" : base < 10 ? "Blitz" : base < 60 ? "Rapid" : "Classical";
+    const KM = { Bullet: "super fast, you move almost without thinking", Blitz: "fast games, trust your first good idea", Rapid: "you have time to think properly on each move", Classical: "long, slow games, think deeply" };
+    const games = Math.max(1, Math.floor(40 / (2 * base)));
+    return { min, inc, kind, games,
+      short: `${min} min each, ${inc ? "+" + inc + " sec per move" : "no extra time"}`,
+      long: [
+        `The first number (${min}) is your time: each player gets ${min} minute${min === 1 ? "" : "s"} on their clock for the whole game.`,
+        inc ? `The second number (+${inc}) is a bonus: every time you make a move, ${inc} second${inc === 1 ? "" : "s"} are added to your clock.` : `The second number (+0) means no bonus: your clock never gets extra time, so watch it.`,
+        `If your clock hits zero, you lose, even if you were winning on the board.`,
+        `${kind} means ${KM[kind]}.`,
+        `About ${games} game${games === 1 ? "" : "s"} fit in your 40 minutes of play. On Lichess or Chess.com pick "${min}+${inc}" when you start a game.` ] };
+  }
   const mid = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const dayNo = d => Math.round((mid(d) - START) / DAY) + 1;          // 1 = Mon 21 Dec
   const weekAB = d => { const n = Math.floor((dayNo(d) - 1) / 7); return ((n % 2) + 2) % 2 === 0 ? "A" : "B"; };
@@ -206,7 +223,7 @@ const PHQ = (() => {
     const w = d.getDay(), ab = weekAB(d), pz = CHESS.puzzle[ab][w];
     let SV = null; try { SV = JSON.parse(localStorage.getItem("phq-settings-v1")); } catch (e) { }
     const F = (SV && SV.formats && SV.formats.length ? SV.formats : DEFAULT.formats), wi = Math.floor((mid(d) - START) / (7 * DAY)), fmt = F[((wi % F.length) + F.length) % F.length];
-    let course = CHESS.course[ab][w], pName = pz[0], pKeys = pz[1], games = w === 0 ? CHESS.games[ab][0] : fmt + " · then analyse", own = false;
+    let course = CHESS.course[ab][w], pName = pz[0], pKeys = pz[1], games = w === 0 ? CHESS.games[ab][0] : fmtInfo(fmt).kind + " " + fmt.replace(/^\D+/, ""), own = false;
     const O = SV && SV.chess;
     const o = O && O[w]; if (o) { own = true; if (o.course) course = o.course; if (o.pz) { pName = KEYN[o.pz] || o.pz; pKeys = [o.pz]; } if (o.games) games = o.games; }
     return { w, ab, own, fmt, weekNo: wi, course, puzzle: pName, pzKeys: pKeys, games, how: CHESS.how[w], links: pKeys.map(k => [(KEYN[k] || k) + " on Lichess", LI(k)]) };
@@ -255,7 +272,7 @@ const PHQ = (() => {
       case "poppy": return { sub: dur(b.min) + " of study", what: ["Learn and practise Poppy AI.", "Save one thing you can use this week."], links: [["Open Poppy AI", "https://getpoppy.ai"]] };
       case "gym": return { sub: dur(b.min) + (b.min >= 60 ? " or more" : ""), what: ["Warm up first, then train.", "Drink water. Stretch at the end."], links: [] };
       case "chess": return b.kind === "games"
-        ? { sub: ch.games, what: ["This week: " + ch.fmt + " only. Play for about 40 min.", "Then 20 min analysis: your own mistakes first, then the engine.", ch.how, "Before the engine, find your own mistakes first.", "Then check with the engine and write one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
+        ? { sub: ch.games, what: ["Play for 40 min: " + ch.fmt + " only (" + fmtInfo(ch.fmt).short + ").", "That is about " + fmtInfo(ch.fmt).games + " games.", "Then 20 min analysis: your own mistakes first, then the engine.", ch.how, "Before the engine, find your own mistakes first.", "Then check with the engine and write one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
         : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles: " + ch.puzzle + ".", "Chessable: " + ch.course + (ch.w === 0 ? "." : " (do the drills too, they are puzzles)."), "Write down today's puzzle score."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
       case "meal": return { sub: dur(b.min), what: ["Away from the desk. Phone down."], links: [] };
       case "free": return { sub: dur(b.min) + " · games, friends, anything", what: ["Play a game, see friends, nap, walk. Anything that is not work.", "This is part of the plan, not a gap in it."], links: [] };
@@ -413,7 +430,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, fmtInfo, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
