@@ -173,6 +173,48 @@ const PHQ = (() => {
 
   /* ---------- dates ---------- */
 
+
+  /* plain-English meanings for every chess word on screen (owner 2026-12-20: "simple for someone entirely new") */
+  const PLAIN = {
+    "Forks": "One of your pieces attacks two of theirs at once. They can only save one.",
+    "Pins": "Their piece can't move, because something more important is behind it.",
+    "Forks and pins": "Forks: one piece attacks two at once. Pins: a piece can't move because something important is behind it.",
+    "Quiet moves": "The winning move is not a check or a capture. It's a calm move that sets up a big threat.",
+    "Pawn breaks": "Pushing a pawn forward at the right moment to open up the board.",
+    "Endgames": "The end of the game, when only a few pieces are left. Every move counts.",
+    "Rook endgames": "Endgames with rooks (the castle pieces). The most common kind of ending.",
+    "Discovered attacks": "Move one piece out of the way, and the piece behind it suddenly attacks.",
+    "Mate in 2": "Find checkmate in 2 of your moves.",
+    "Mate in 3": "Find checkmate in 3 of your moves.",
+    "Mate in 2 and 3": "Find checkmate in 2 or 3 of your moves.",
+    "Defend": "You're under attack. Find the one move that saves you.",
+    "Puzzle Storm": "Solve as many easy puzzles as you can in 3 minutes.",
+    "Speed: Puzzle Storm": "Solve as many easy puzzles as you can in 3 minutes.",
+    "Puzzle Streak": "Puzzles get harder and harder. One mistake ends the run.",
+    "Sicilian Defense": "A way to start the game when you play Black. If White moves the king's pawn 2 squares (e4), you move your c-pawn 2 squares (c5).",
+    "Positional study": "Learning to put your pieces on good squares and make slow, smart plans, not only attack.",
+    "Pawn structures": "How the pawns are set up. They show where your pieces belong and which plan to follow.",
+    "Your own games": "Look back at the games you played this week and learn from them.",
+  };
+  const plain = n => PLAIN[n] || "";
+  const WORDS = [
+    ["Puzzle", "A position with one best move. Your job is to find it."],
+    ["Lichess", "A free chess website. You play games and do puzzles there."],
+    ["Chess.com", "Another big chess website for playing games."],
+    ["Chessable", "A website with chess courses. You learn with short lessons."],
+    ["Drills", "Short practice questions in a Chessable course: play the right move from memory."],
+    ["Engine", "A computer program that shows the best moves. Use it after the game, never during."],
+    ["Analysis", "Replaying your game afterwards to find where you went wrong."],
+    ["Rating", "Your chess score. It goes up when you win and down when you lose."],
+    ["3+0, 10+5…", "Minutes each + seconds added after every move. 3+0 = 3 minutes each, nothing added."],
+    ["Bullet · Blitz · Rapid", "Speeds of chess: Bullet is under 3 min, Blitz 3 to 9 min, Rapid 10 min or more."],
+    ["White and Black", "The two sides. White always moves first."],
+    ["Opening", "The first moves of a game, when you bring your pieces out."],
+    ["Endgame", "The end of a game, when only a few pieces are left."],
+    ["Checkmate", "The king is attacked and can't escape. Whoever does it wins."],
+    ["Sicilian Defense", "Your opening as Black: when White plays e4, you answer c5."],
+    ["Positional play", "Slow, smart chess: good squares for your pieces and a clear plan."],
+  ];
   /* time formats in plain English: "3+0" = 3 minutes each, 0 seconds added per move */
   function fmtInfo(f) {
     const m = /(\d+)\s*\+\s*(\d+)/.exec(f || ""); if (!m) return { short: f || "", kind: "", long: [], games: 0 };
@@ -216,7 +258,7 @@ const PHQ = (() => {
               B: [["Puzzle Streak", ["streak"]], ["Discovered attacks", ["discoveredAttack"]], ["Quiet moves", ["quietMove"]], ["Pawn breaks", ["advancedPawn"]], ["Rook endgames", ["rookEndgame"]], ["Speed: Puzzle Storm", ["storm"]], ["Defend!", ["defensiveMove"]]] },
     games: { A: ["Fun games, any speed", "2 rapid games · 10+0", "1 game · 15+10", "3 games · 5+3", "2 rapid games · 10+0", "Blitz Friday · 6 games of 3+2", "1 game · 15+10"],
              B: ["Fun games, any speed", "2 rapid games · 10+0", "1 game · 15+10", "3 games · 5+3", "1 game · 15+10 + an endgame vs computer", "Blitz Friday · 6 games of 3+2", "2 theme games from a Sicilian position · 10+0"] },
-    how: ["Look back at the week: find your 3 worst moves.", "Play the Sicilian as Black.", "Take your time. One good game beats five rushed ones.", "Look at the pawns before every plan.", "Steer into endgames when you are ahead.", "Fast and fun. Then check your 2 worst moves.", "Use today's Chessable idea in the game."],
+    how: ["Look back at your week: find your 3 worst moves.", "Playing Black? If White starts with e4, answer c5 (the Sicilian).", "Stay calm. Don't rush your first moves.", "Before you make a plan, look at the pawns first.", "Winning? Swap pieces off to reach an easy ending.", "Fast and fun. Then find your 2 worst moves.", "Try today's Chessable lesson in a real game."],
   };
   const KEYN = { fork: "Forks", pin: "Pins", quietMove: "Quiet moves", advancedPawn: "Pawn breaks", endgame: "Endgames", rookEndgame: "Rook endgames", discoveredAttack: "Discovered attacks", mateIn2: "Mate in 2", mateIn3: "Mate in 3", defensiveMove: "Defend", storm: "Puzzle Storm", streak: "Puzzle Streak" };
   function chess(d) {
@@ -272,8 +314,8 @@ const PHQ = (() => {
       case "poppy": return { sub: dur(b.min) + " of study", what: ["Learn and practise Poppy AI.", "Save one thing you can use this week."], links: [["Open Poppy AI", "https://getpoppy.ai"]] };
       case "gym": return { sub: dur(b.min) + (b.min >= 60 ? " or more" : ""), what: ["Warm up first, then train.", "Drink water. Stretch at the end."], links: [] };
       case "chess": return b.kind === "games"
-        ? { sub: ch.games, what: ["Play for 40 min: " + ch.fmt + " only (" + fmtInfo(ch.fmt).short + ").", "That is about " + fmtInfo(ch.fmt).games + " games.", "Then 20 min analysis: your own mistakes first, then the engine.", ch.how, "Before the engine, find your own mistakes first.", "Then check with the engine and write one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
-        : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles: " + ch.puzzle + ".", "Chessable: " + ch.course + (ch.w === 0 ? "." : " (do the drills too, they are puzzles)."), "Write down today's puzzle score."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
+        ? { sub: ch.games, what: ["Play for 40 min: " + ch.fmt + " games only (" + fmtInfo(ch.fmt).short + "), about " + fmtInfo(ch.fmt).games + " games.", "Then 20 min looking back: replay your games and find where you went wrong.", ch.how, "Then turn on the computer check (on Lichess: Request a computer analysis) and write down one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
+        : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles on Lichess: " + ch.puzzle + ". " + plain(ch.puzzle), ch.w === 0 ? "Look back at your games from this week." : "Chessable: open your " + ch.course + " course and do today's lesson.", "Write down how many puzzles you got right."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
       case "meal": return { sub: dur(b.min), what: ["Away from the desk. Phone down."], links: [] };
       case "free": return { sub: dur(b.min) + " · games, friends, anything", what: ["Play a game, see friends, nap, walk. Anything that is not work.", "This is part of the plan, not a gap in it."], links: [] };
       default: return { sub: dur(b.min), what: [b.note || "Your own block."], links: [] };
@@ -430,7 +472,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, fmtInfo, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, fmtInfo, plain, PLAIN, WORDS, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -784,7 +826,7 @@ select.ni{appearance:none;cursor:pointer}
   <div class="dcols" id="dcols"></div>
 </section>
 
-<section data-tab="Buddy" data-desc="Your accountability buddy. Tick what you finish, keep the flame alive, level up. Sundays are chill and never break the streak.">
+<section data-tab="Buddy" data-desc="Your buddy keeps you on track. Tick what you finish to earn points and keep your days in a row going. Sundays never break it.">
   <div class="bz">
     <div class="glass bud rz" id="bud"></div>
     <div class="glass bring rz" style="--d:1" id="bring"></div>
@@ -793,7 +835,7 @@ select.ni{appearance:none;cursor:pointer}
   </div>
 </section>
 
-<section data-tab="Wins" data-desc="Your week at a glance, how today went, water and sleep, and the rewards you unlock with your streak.">
+<section data-tab="Wins" data-desc="Your week at a glance, how today went, water and sleep, and the rewards you unlock by keeping it up day after day.">
   <div class="wz">
     <div class="glass wk rz" id="wweek"></div>
     <div class="glass wn rz" style="--d:1" id="wnight"></div>
@@ -927,7 +969,7 @@ function drawNow() {
     el.style.setProperty("--k", cc.c); el.innerHTML = `<span class="ibox" style="--k:${cc.c}">${icon(cc.i)}</span><div><div class="k">${lbl}</div><b>${esc(b.title)}</b><div class="sub">${esc(b.sub)}</div></div><div class="when"><b>${inMin > 0 ? "in " + durShort(inMin) : "now"}</b><br>at ${hhmm(b.s)}</div>`;
     el.onclick = () => openBlock(b, cc.c); };
   if (N.L.rest && !N.sleep) { const mon = PHQ.addDays(clock(), 1), ML = day(mon), f = ML.find(tickable);
-    $("#nx1").style.setProperty("--k", "#c7b8ff"); $("#nx1").innerHTML = `<span class="ibox" style="--k:#c7b8ff">${icon("game")}</span><div><div class="k">Today</div><b>Games, friends, anything</b><div class="sub">No plan. Rest is part of the plan.</div></div>`; $("#nx1").onclick = () => sheet(`<div class="k">Sunday</div><h2>Chill day</h2><p class="sub">No plan, no tracking. Your streak is safe: chill days never break it.</p>`, "#c7b8ff");
+    $("#nx1").style.setProperty("--k", "#c7b8ff"); $("#nx1").innerHTML = `<span class="ibox" style="--k:#c7b8ff">${icon("game")}</span><div><div class="k">Today</div><b>Games, friends, anything</b><div class="sub">No plan. Rest is part of the plan.</div></div>`; $("#nx1").onclick = () => sheet(`<div class="k">Sunday</div><h2>Chill day</h2><p class="sub">No plan, no tracking. Your days in a row are safe: chill days never break them.</p>`, "#c7b8ff");
     $("#nx2").style.setProperty("--k", CAT[f.cat].c); $("#nx2").innerHTML = `<span class="ibox" style="--k:${CAT[f.cat].c}">${icon(CAT[f.cat].i)}</span><div><div class="k">Tomorrow</div><b>${esc(f.title)}</b><div class="sub">Monday starts at ${hhmm(f.s)}</div></div>`; $("#nx2").onclick = () => openBlock(f, CAT[f.cat].c);
   } else { nxt($("#nx1"), N.next, "Next"); nxt($("#nx2"), N.after, "After that"); }
   // today in numbers: total time per activity + today's chess (the only part that changes)
@@ -1008,7 +1050,7 @@ const MSG = {
   going: ["You're on {cur}. Focus. Tap Done when it's finished.", "{cur} is going. Proud of you. Keep at it."],
   behind: ["{miss} blocks with no check-in yet. Did them? Tap them. Skipped? Say so, no stress.", "A bit behind ({miss} open). One block at a time. {next} is next."],
   play: ["Play time! Games, friends, anything. You earned it.", "Go have fun. Work can wait. Back at {nextAt}."],
-  chill: ["Sunday = chill day. No plan, no tracking. Do whatever you want.", "It's chill day. Rest, play, recharge. Your streak is safe."],
+  chill: ["Sunday = chill day. No plan, no tracking. Do whatever you want.", "It's chill day. Rest, play, recharge. Your days in a row are safe."],
   night: ["Sleep well. Tomorrow starts with {next}.", "Good night. Big day tomorrow."],
 };
 let MI = 0; const pick = a => a[(MI++ + new Date().getHours()) % a.length];
@@ -1042,15 +1084,15 @@ function drawBuddy() {
   // today ring
   const R = 40, L = 2 * Math.PI * R, fr = sc.rest ? 0 : sc.frac;
   $("#bring").innerHTML = `<div class="rg"><svg viewBox="0 0 96 96"><defs><linearGradient id="rgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--a1)"/><stop offset="1" style="stop-color:var(--a2)"/></linearGradient></defs><circle cx="48" cy="48" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/><circle class="ra" cx="48" cy="48" r="${R}" fill="none" stroke="url(#rgg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.4s var(--ease)"/></svg><div><b>${sc.rest ? "—" : sc.done + "/" + sc.total}</b><span>DONE</span></div></div>
-    <div><div class="k">Today</div><div class="h3">${sc.rest ? "Chill day" : Math.round(fr * 100) + "% done"}</div><div class="sub">${sc.rest ? "No tracking on Sundays." : fr >= PHQ.GOOD ? "Streak day locked in." : "Tick " + Math.max(0, Math.ceil(PHQ.GOOD * sc.total) - sc.done) + " more to keep the streak."}</div></div>`;
+    <div><div class="k">Today</div><div class="h3">${sc.rest ? "Chill day" : Math.round(fr * 100) + "% done"}</div><div class="sub">${sc.rest ? "No tracking on Sundays." : fr >= PHQ.GOOD ? "Today counts! Your run keeps going." : "Tick " + Math.max(0, Math.ceil(PHQ.GOOD * sc.total) - sc.done) + " more to keep your days in a row going."}</div></div>`;
   PHQ.later(() => { const a = $("#bring .ra"); if (a) a.style.strokeDashoffset = fr ? L * (1 - fr) : L; if (!fr) a.style.opacity = 0; });
-  $("#bfire").innerHTML = `<div class="flame ${st.streak ? "" : "cold"}">${icon("flame")}</div><div style="min-width:0;flex:1"><div class="n">${st.streak}</div><div class="sub">day streak · best ${st.best}</div>
+  $("#bfire").innerHTML = `<div class="flame ${st.streak ? "" : "cold"}">${icon("flame")}</div><div style="min-width:0;flex:1"><div class="n">${st.streak}</div><div class="sub">days in a row · best ${st.best}</div>
     <div class="lvl"><div class="k" style="color:#b49cff">Level ${st.lvl} · ${st.title}</div><div class="bar-t"><i data-w="${Math.round(st.lvlFrac * 100)}"></i></div></div></div>`;
   PHQ.later(() => $$("#bfire i[data-w]").forEach(i => i.style.width = Math.max(3, i.dataset.w) + "%"));
   // checklist + week
   const n0 = clock(), ws = weekStart(n0), wk = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(ws, i));
   const D = doneOn(n0), G = logOn(n0), T = sc.T || [], nm = n0.getHours() * 60 + n0.getMinutes();
-  $("#blist").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">${sc.rest ? "Nothing to check in today" : "Check in: tap a block"}</div><span class="mute" style="font-size:11.5px">${sc.rest ? "" : `<b style="color:#a6ef7f">${sc.done} done</b> · <b style="color:#7cc4ff">${sc.started} going</b> · <b style="color:#ffb86b">${sc.skipped} skipped</b> · +10 XP each`}</span></div>
+  $("#blist").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">${sc.rest ? "Nothing to check in today" : "Check in: tap a block"}</div><span class="mute" style="font-size:11.5px">${sc.rest ? "" : `<b style="color:#a6ef7f">${sc.done} done</b> · <b style="color:#7cc4ff">${sc.started} going</b> · <b style="color:#ffb86b">${sc.skipped} skipped</b> · +10 points each`}</span></div>
     <div class="tk">${sc.rest ? `<div class="sub" style="grid-column:1/-1">Enjoy your Sunday. Tracking starts again on Monday.</div>` : T.map((x, i) => `<div class="tki ${(G[x.id] || {}).s || ""} ${D.includes(x.id) ? "on" : ""} ${!G[x.id] && x.e <= nm ? "miss" : ""}" data-i="${i}" style="--k:${CAT[x.cat].c}"><span class="bx">${icon(stIcon((G[x.id] || {}).s))}</span><span>${esc(x.title.replace(" + analysis", ""))}${x.tag && T.filter(z => z.title === x.title).length > 1 ? " " + x.tag.split(" of")[0] : ""}</span></div>`).join("")}</div>
     <div class="wkd">${wk.map(d => { const s = score(d), td = PHQ.dkey(d) === PHQ.dkey(n0); return `<i class="${td ? "td" : ""} ${s.rest ? "chill" : ""}" title="${DOW3[d.getDay()]}">${s.rest ? "" : `<u style="height:${Math.round(s.frac * 100)}%"></u>`}<b>${s.rest ? "chill" : DOW3[d.getDay()]}</b></i>`; }).join("")}</div>`;
   $$("#blist .tki").forEach(el => el.onclick = () => checkin(T[+el.dataset.i]));
@@ -1090,10 +1132,10 @@ function drawWins() {
   $$("#wbody [data-s]").forEach(b => b.onclick = () => { const cur = sl == null ? want : sl; setDayExtra(clock(), { sleep: Math.max(0, Math.min(720, cur + (sl == null ? 0 : +b.dataset.s))) }); drawWins(); });
   // rewards
   const st = stats(), XR = PHQ.extra();
-  $("#wrew").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">Rewards</div><span class="mute" style="font-size:11.5px">Streak ${st.streak} · tap to edit</span></div>
+  $("#wrew").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">Rewards</div><span class="mute" style="font-size:11.5px">${st.streak} days in a row · tap to edit</span></div>
     <div class="rew">${XR.rewards.map((r, i) => `<div class="rw ${st.best >= r.n ? "open" : ""}" data-i="${i}"><span class="n">${r.n}d</span><span class="t">${esc(r.t)}</span>${icon(st.best >= r.n ? "gift" : "trophy")}</div>`).join("")}</div>`;
   $$("#wrew .rw").forEach(el => el.onclick = () => { const i = +el.dataset.i, r = XR.rewards[i], open = st.best >= r.n;
-    sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#f3d27a">${icon(open ? "gift" : "trophy")}</span><div><div class="sh-k">${r.n}-day streak</div><h3>${open ? "Unlocked! Go enjoy it." : (r.n - st.streak) + " more good days to unlock"}</h3></div></div><p class="sub" style="margin:10px 0 8px">Your reward (change it to anything you like):</p><input class="wnote" id="rwin" value="${esc(r.t)}" style="min-height:38px"><div class="sh-links"><button class="btn" id="rwsave">${icon("check")} Save</button></div>`, "#f3d27a");
+    sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#f3d27a">${icon(open ? "gift" : "trophy")}</span><div><div class="sh-k">${r.n} days in a row</div><h3>${open ? "Unlocked! Go enjoy it." : (r.n - st.streak) + " more good days to unlock"}</h3></div></div><p class="sub" style="margin:10px 0 8px">Your reward (change it to anything you like):</p><input class="wnote" id="rwin" value="${esc(r.t)}" style="min-height:38px"><div class="sh-links"><button class="btn" id="rwsave">${icon("check")} Save</button></div>`, "#f3d27a");
     $("#rwsave").onclick = () => { const X2 = PHQ.extra(); X2.rewards[i].t = $("#rwin").value.trim() || r.t; PHQ.saveExtra(X2); $(".veil").classList.remove("on"); drawWins(); }; });
 }
 
@@ -1130,9 +1172,9 @@ function history() { const A = JSON.parse(localStorage.getItem("phq-done-v1") ||
 const BADGES = [
   ["First step", "spark", "#8be9d6", "Check in your first block.", H => [H.any, 1]],
   ["Perfect day", "trophy", "#f3d27a", "Finish every block in one day.", H => [H.full, 1]],
-  ["On fire", "flame", "#ff9e7a", "Reach a 3-day streak.", (H, S) => [S.best, 3]],
-  ["One week", "flame", "#ffb86b", "Reach a 7-day streak.", (H, S) => [S.best, 7]],
-  ["Unstoppable", "flame", "#ff7eb3", "Reach a 30-day streak.", (H, S) => [S.best, 30]],
+  ["On fire", "flame", "#ff9e7a", "Hit your goal 3 days in a row.", (H, S) => [S.best, 3]],
+  ["One week", "flame", "#ffb86b", "Hit your goal 7 days in a row.", (H, S) => [S.best, 7]],
+  ["Unstoppable", "flame", "#ff7eb3", "Hit your goal 30 days in a row.", (H, S) => [S.best, 30]],
   ["Early bird", "sun", "#f3d27a", "Start 10 blocks on time (within 10 min).", H => [H.early, 10]],
   ["Word keeper", "book", "#f3d27a", "Finish 50 Bible readings.", H => [H.cat.bible || 0, 50]],
   ["AI builder", "spark", "#ff9e7a", "Finish 25 Claude sessions.", H => [H.cat.claude || 0, 25]],
@@ -1157,10 +1199,10 @@ function drawTrophies() {
   if (sc.rest) { qel.className = "glass rz tq"; qel.innerHTML = `<div class="k">Today's quest</div><h3>Chill day. No quest.</h3><div class="sub">A new quest waits on Monday.</div>`; }
   else { const q = QUESTS[(PHQ.dayNo(n0) + 700) % QUESTS.length], [a, b] = q[2](sc, n0), won = a >= b, k = PHQ.dkey(n0);
     qel.className = "glass rz tq" + (won ? " won" : "");
-    qel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k" style="color:${won ? "#a6ef7f" : "#f3d27a"}">Today's quest</div><span class="chip" style="--k:${won ? "#a6ef7f" : "#f3d27a"}">${icon(won ? "check" : "target")} ${won ? "Done · +50 XP" : "+50 XP"}</span></div><h3>${esc(q[0])}</h3><div class="sub">${esc(q[1])}</div><div class="bar-t" style="margin-top:auto"><i data-w="${Math.round(Math.min(1, a / b) * 100)}" style="background:${won ? "#a6ef7f" : "#f3d27a"}"></i></div><div class="mute" style="font-size:11.5px">${Math.min(a, b)} of ${b}</div>`;
+    qel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k" style="color:${won ? "#a6ef7f" : "#f3d27a"}">Today's quest</div><span class="chip" style="--k:${won ? "#a6ef7f" : "#f3d27a"}">${icon(won ? "check" : "target")} ${won ? "Done · +50 points" : "+50 points"}</span></div><h3>${esc(q[0])}</h3><div class="sub">${esc(q[1])}</div><div class="bar-t" style="margin-top:auto"><i data-w="${Math.round(Math.min(1, a / b) * 100)}" style="background:${won ? "#a6ef7f" : "#f3d27a"}"></i></div><div class="mute" style="font-size:11.5px">${Math.min(a, b)} of ${b}</div>`;
     const X = dayExtra(n0); if (won && !X.quest) { setDayExtra(n0, { quest: 1 }); PHQ.later(() => burst(innerWidth / 2, innerHeight / 3, true)); } }
   // level
-  $("#tlevel").innerHTML = `<div class="k">Level</div><div style="display:flex;align-items:baseline;gap:10px"><b style="font-size:38px;letter-spacing:-1px;line-height:1">${st.lvl}</b><span class="h3" style="font-size:16px">${esc(st.title)}</span></div><div class="bar-t"><i data-w="${Math.round(st.lvlFrac * 100)}"></i></div><div class="mute" style="font-size:11.5px">${st.toNext} XP to level ${st.lvl + 1} · ${st.xp} XP total · best streak ${st.best}</div>`;
+  $("#tlevel").innerHTML = `<div class="k">Level</div><div style="display:flex;align-items:baseline;gap:10px"><b style="font-size:38px;letter-spacing:-1px;line-height:1">${st.lvl}</b><span class="h3" style="font-size:16px">${esc(st.title)}</span></div><div class="bar-t"><i data-w="${Math.round(st.lvlFrac * 100)}"></i></div><div class="mute" style="font-size:11.5px">${st.toNext} points to level ${st.lvl + 1} · ${st.xp} points so far · best run ${st.best} days</div>`;
   // badges
   const got = BADGES.map(b => { const [a, need] = b[4](H, st); return { b, a: Math.min(a, need), need, ok: a >= need }; });
   $("#tbadge").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">Badges</div><span class="mute" style="font-size:11.5px">${got.filter(g => g.ok).length} of ${got.length}</span></div><div class="bdg">${got.map((g, i) => `<div class="bd ${g.ok ? "got" : ""}" data-i="${i}" style="--k:${g.b[2]}"><span class="bi">${icon(g.b[1])}</span><b>${esc(g.b[0])}</b><small>${g.ok ? "Got it" : g.a + "/" + g.need}</small></div>`).join("")}</div>`;

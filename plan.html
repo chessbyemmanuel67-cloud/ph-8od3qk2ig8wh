@@ -173,6 +173,48 @@ const PHQ = (() => {
 
   /* ---------- dates ---------- */
 
+
+  /* plain-English meanings for every chess word on screen (owner 2026-12-20: "simple for someone entirely new") */
+  const PLAIN = {
+    "Forks": "One of your pieces attacks two of theirs at once. They can only save one.",
+    "Pins": "Their piece can't move, because something more important is behind it.",
+    "Forks and pins": "Forks: one piece attacks two at once. Pins: a piece can't move because something important is behind it.",
+    "Quiet moves": "The winning move is not a check or a capture. It's a calm move that sets up a big threat.",
+    "Pawn breaks": "Pushing a pawn forward at the right moment to open up the board.",
+    "Endgames": "The end of the game, when only a few pieces are left. Every move counts.",
+    "Rook endgames": "Endgames with rooks (the castle pieces). The most common kind of ending.",
+    "Discovered attacks": "Move one piece out of the way, and the piece behind it suddenly attacks.",
+    "Mate in 2": "Find checkmate in 2 of your moves.",
+    "Mate in 3": "Find checkmate in 3 of your moves.",
+    "Mate in 2 and 3": "Find checkmate in 2 or 3 of your moves.",
+    "Defend": "You're under attack. Find the one move that saves you.",
+    "Puzzle Storm": "Solve as many easy puzzles as you can in 3 minutes.",
+    "Speed: Puzzle Storm": "Solve as many easy puzzles as you can in 3 minutes.",
+    "Puzzle Streak": "Puzzles get harder and harder. One mistake ends the run.",
+    "Sicilian Defense": "A way to start the game when you play Black. If White moves the king's pawn 2 squares (e4), you move your c-pawn 2 squares (c5).",
+    "Positional study": "Learning to put your pieces on good squares and make slow, smart plans, not only attack.",
+    "Pawn structures": "How the pawns are set up. They show where your pieces belong and which plan to follow.",
+    "Your own games": "Look back at the games you played this week and learn from them.",
+  };
+  const plain = n => PLAIN[n] || "";
+  const WORDS = [
+    ["Puzzle", "A position with one best move. Your job is to find it."],
+    ["Lichess", "A free chess website. You play games and do puzzles there."],
+    ["Chess.com", "Another big chess website for playing games."],
+    ["Chessable", "A website with chess courses. You learn with short lessons."],
+    ["Drills", "Short practice questions in a Chessable course: play the right move from memory."],
+    ["Engine", "A computer program that shows the best moves. Use it after the game, never during."],
+    ["Analysis", "Replaying your game afterwards to find where you went wrong."],
+    ["Rating", "Your chess score. It goes up when you win and down when you lose."],
+    ["3+0, 10+5…", "Minutes each + seconds added after every move. 3+0 = 3 minutes each, nothing added."],
+    ["Bullet · Blitz · Rapid", "Speeds of chess: Bullet is under 3 min, Blitz 3 to 9 min, Rapid 10 min or more."],
+    ["White and Black", "The two sides. White always moves first."],
+    ["Opening", "The first moves of a game, when you bring your pieces out."],
+    ["Endgame", "The end of a game, when only a few pieces are left."],
+    ["Checkmate", "The king is attacked and can't escape. Whoever does it wins."],
+    ["Sicilian Defense", "Your opening as Black: when White plays e4, you answer c5."],
+    ["Positional play", "Slow, smart chess: good squares for your pieces and a clear plan."],
+  ];
   /* time formats in plain English: "3+0" = 3 minutes each, 0 seconds added per move */
   function fmtInfo(f) {
     const m = /(\d+)\s*\+\s*(\d+)/.exec(f || ""); if (!m) return { short: f || "", kind: "", long: [], games: 0 };
@@ -216,7 +258,7 @@ const PHQ = (() => {
               B: [["Puzzle Streak", ["streak"]], ["Discovered attacks", ["discoveredAttack"]], ["Quiet moves", ["quietMove"]], ["Pawn breaks", ["advancedPawn"]], ["Rook endgames", ["rookEndgame"]], ["Speed: Puzzle Storm", ["storm"]], ["Defend!", ["defensiveMove"]]] },
     games: { A: ["Fun games, any speed", "2 rapid games · 10+0", "1 game · 15+10", "3 games · 5+3", "2 rapid games · 10+0", "Blitz Friday · 6 games of 3+2", "1 game · 15+10"],
              B: ["Fun games, any speed", "2 rapid games · 10+0", "1 game · 15+10", "3 games · 5+3", "1 game · 15+10 + an endgame vs computer", "Blitz Friday · 6 games of 3+2", "2 theme games from a Sicilian position · 10+0"] },
-    how: ["Look back at the week: find your 3 worst moves.", "Play the Sicilian as Black.", "Take your time. One good game beats five rushed ones.", "Look at the pawns before every plan.", "Steer into endgames when you are ahead.", "Fast and fun. Then check your 2 worst moves.", "Use today's Chessable idea in the game."],
+    how: ["Look back at your week: find your 3 worst moves.", "Playing Black? If White starts with e4, answer c5 (the Sicilian).", "Stay calm. Don't rush your first moves.", "Before you make a plan, look at the pawns first.", "Winning? Swap pieces off to reach an easy ending.", "Fast and fun. Then find your 2 worst moves.", "Try today's Chessable lesson in a real game."],
   };
   const KEYN = { fork: "Forks", pin: "Pins", quietMove: "Quiet moves", advancedPawn: "Pawn breaks", endgame: "Endgames", rookEndgame: "Rook endgames", discoveredAttack: "Discovered attacks", mateIn2: "Mate in 2", mateIn3: "Mate in 3", defensiveMove: "Defend", storm: "Puzzle Storm", streak: "Puzzle Streak" };
   function chess(d) {
@@ -272,8 +314,8 @@ const PHQ = (() => {
       case "poppy": return { sub: dur(b.min) + " of study", what: ["Learn and practise Poppy AI.", "Save one thing you can use this week."], links: [["Open Poppy AI", "https://getpoppy.ai"]] };
       case "gym": return { sub: dur(b.min) + (b.min >= 60 ? " or more" : ""), what: ["Warm up first, then train.", "Drink water. Stretch at the end."], links: [] };
       case "chess": return b.kind === "games"
-        ? { sub: ch.games, what: ["Play for 40 min: " + ch.fmt + " only (" + fmtInfo(ch.fmt).short + ").", "That is about " + fmtInfo(ch.fmt).games + " games.", "Then 20 min analysis: your own mistakes first, then the engine.", ch.how, "Before the engine, find your own mistakes first.", "Then check with the engine and write one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
-        : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles: " + ch.puzzle + ".", "Chessable: " + ch.course + (ch.w === 0 ? "." : " (do the drills too, they are puzzles)."), "Write down today's puzzle score."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
+        ? { sub: ch.games, what: ["Play for 40 min: " + ch.fmt + " games only (" + fmtInfo(ch.fmt).short + "), about " + fmtInfo(ch.fmt).games + " games.", "Then 20 min looking back: replay your games and find where you went wrong.", ch.how, "Then turn on the computer check (on Lichess: Request a computer analysis) and write down one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
+        : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles on Lichess: " + ch.puzzle + ". " + plain(ch.puzzle), ch.w === 0 ? "Look back at your games from this week." : "Chessable: open your " + ch.course + " course and do today's lesson.", "Write down how many puzzles you got right."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
       case "meal": return { sub: dur(b.min), what: ["Away from the desk. Phone down."], links: [] };
       case "free": return { sub: dur(b.min) + " · games, friends, anything", what: ["Play a game, see friends, nap, walk. Anything that is not work.", "This is part of the plan, not a gap in it."], links: [] };
       default: return { sub: dur(b.min), what: [b.note || "Your own block."], links: [] };
@@ -430,7 +472,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, fmtInfo, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, fmtInfo, plain, PLAIN, WORDS, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
