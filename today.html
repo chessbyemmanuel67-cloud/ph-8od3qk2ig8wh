@@ -204,10 +204,12 @@ const PHQ = (() => {
   const KEYN = { fork: "Forks", pin: "Pins", quietMove: "Quiet moves", advancedPawn: "Pawn breaks", endgame: "Endgames", rookEndgame: "Rook endgames", discoveredAttack: "Discovered attacks", mateIn2: "Mate in 2", mateIn3: "Mate in 3", defensiveMove: "Defend", storm: "Puzzle Storm", streak: "Puzzle Streak" };
   function chess(d) {
     const w = d.getDay(), ab = weekAB(d), pz = CHESS.puzzle[ab][w];
-    let course = CHESS.course[ab][w], pName = pz[0], pKeys = pz[1], games = CHESS.games[ab][w], own = false;
-    let O = null; try { O = (JSON.parse(localStorage.getItem("phq-settings-v1")) || {}).chess; } catch (e) { }
+    let SV = null; try { SV = JSON.parse(localStorage.getItem("phq-settings-v1")); } catch (e) { }
+    const F = (SV && SV.formats && SV.formats.length ? SV.formats : DEFAULT.formats), wi = Math.floor((mid(d) - START) / (7 * DAY)), fmt = F[((wi % F.length) + F.length) % F.length];
+    let course = CHESS.course[ab][w], pName = pz[0], pKeys = pz[1], games = w === 0 ? CHESS.games[ab][0] : fmt + " · then analyse", own = false;
+    const O = SV && SV.chess;
     const o = O && O[w]; if (o) { own = true; if (o.course) course = o.course; if (o.pz) { pName = KEYN[o.pz] || o.pz; pKeys = [o.pz]; } if (o.games) games = o.games; }
-    return { w, ab, own, course, puzzle: pName, pzKeys: pKeys, games, how: CHESS.how[w], links: pKeys.map(k => [(KEYN[k] || k) + " on Lichess", LI(k)]) };
+    return { w, ab, own, fmt, weekNo: wi, course, puzzle: pName, pzKeys: pKeys, games, how: CHESS.how[w], links: pKeys.map(k => [(KEYN[k] || k) + " on Lichess", LI(k)]) };
   }
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
@@ -217,6 +219,7 @@ const PHQ = (() => {
     reasons: ["Tired", "Busy", "Moved it", "Not feeling well", "Forgot"],
     ideas: ["Play a video game", "Call or visit a friend", "Go for a walk outside", "Watch an episode of something", "Play a fun chess variant", "Take a power nap", "Cook something new", "Play football or shoot hoops", "Listen to music, eyes closed", "Board game or cards with family"],
     courses: ["Sicilian Defense", "Positional study", "Pawn structures", "Endgames"], chess: {},
+    formats: ["Blitz 3+0", "Blitz 5+0", "Rapid 10+0", "Rapid 15+10"],
     blocks: [
       { id: "b1", cat: "bible", name: "Bible reading", min: 30, on: 1 },
       { id: "bf", cat: "meal", name: "Breakfast", min: 30, on: 1 },
@@ -252,7 +255,7 @@ const PHQ = (() => {
       case "poppy": return { sub: dur(b.min) + " of study", what: ["Learn and practise Poppy AI.", "Save one thing you can use this week."], links: [["Open Poppy AI", "https://getpoppy.ai"]] };
       case "gym": return { sub: dur(b.min) + (b.min >= 60 ? " or more" : ""), what: ["Warm up first, then train.", "Drink water. Stretch at the end."], links: [] };
       case "chess": return b.kind === "games"
-        ? { sub: ch.games, what: [ch.how, "Before the engine, find your own mistakes first.", "Then check with the engine and write one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
+        ? { sub: ch.games, what: ["This week: " + ch.fmt + " only. Play for about 40 min.", "Then 20 min analysis: your own mistakes first, then the engine.", ch.how, "Before the engine, find your own mistakes first.", "Then check with the engine and write one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
         : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles: " + ch.puzzle + ".", "Chessable: " + ch.course + (ch.w === 0 ? "." : " (do the drills too, they are puzzles)."), "Write down today's puzzle score."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
       case "meal": return { sub: dur(b.min), what: ["Away from the desk. Phone down."], links: [] };
       case "free": return { sub: dur(b.min) + " · games, friends, anything", what: ["Play a game, see friends, nap, walk. Anything that is not work.", "This is part of the plan, not a gap in it."], links: [] };
@@ -640,6 +643,7 @@ section[data-tab="Settings"]{display:flex;flex-direction:column}
 .cwd.chill{opacity:.55;cursor:default}
 .crs{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;flex:1;min-height:0;overflow:auto}
 .crs .chip{cursor:default}.crs .chip button{border:0;background:none;color:var(--mute);font-size:15px;cursor:pointer;padding:0 0 0 4px;line-height:1}
+.crw{display:flex;flex-direction:column;gap:9px;flex:1;min-height:0}.crA,.crB{display:flex;flex-direction:column;gap:7px;min-height:0}.crB{flex:1}.crB .wnote{flex:1;min-height:60px}
 .addrow{display:flex;gap:8px}.addrow .ni{flex:1;margin:0}
 .sbz{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px;flex:1;min-height:0}
 .sbz .wnote{flex:1}
@@ -732,7 +736,7 @@ select.ni{appearance:none;cursor:pointer}
   .blist{grid-column:1/3}.tk{grid-template-columns:repeat(3,1fr)}.tki{padding:6px 8px;font-size:11.5px}
   .ring .rt b{font-size:19px}
   .wz{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr 1fr}.wk{grid-row:auto;grid-column:1/3}.wz>.glass{padding:10px 12px;gap:7px}.wbars{min-height:64px;max-height:80px}.wsay{font-size:12px}.moods button{max-height:34px;font-size:18px;border-radius:10px}.wnote{min-height:28px;font-size:12px}.wr .rw{padding:4px 8px;font-size:11.5px}.wr .rw .n{height:20px}.wb .cnt .lbl span{display:none}
-  .scz,.slz{grid-template-columns:1fr}.cwk{grid-template-columns:repeat(3,1fr);gap:6px}.cwd{padding:7px 8px}.cwd span{font-size:10.5px}
+  .scz,.slz{grid-template-columns:1fr}.crw{flex-direction:row}.crA,.crB{flex:1}.crB .wnote{min-height:0}.cwk{grid-template-columns:repeat(3,1fr);gap:6px}.cwd{padding:7px 8px}.cwd span{font-size:10.5px}
   .sbz{grid-template-columns:1fr 1fr}.sbz>.glass:first-child{grid-column:1/3}.sbz .sr{font-size:12px}
   .thm button{min-height:40px;padding:7px 9px;font-size:12px}
   .tz{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}.tq{grid-column:1}.tl{grid-column:2;grid-row:1}.tb{grid-column:1;grid-row:2}.th{grid-column:2;grid-row:2}.bdg{grid-template-columns:repeat(4,1fr);gap:5px}.bd .bi{width:26px;height:26px}.bd small{display:none}.tq h3{font-size:14px}
@@ -828,7 +832,8 @@ select.ni{appearance:none;cursor:pointer}
   </div>
   <div class="spane" data-p="chess"><div class="scz">
     <div class="glass rz scw"><div class="sbh"><div class="k">Your chess week</div><span class="mute" style="font-size:11.5px">Tap a day to set its course, puzzles and games</span></div><div class="cwk" id="cwk"></div></div>
-    <div class="glass rz scc" style="--d:1"><div class="k">My Chessable courses</div><div class="sub" style="font-size:12px">These are the choices for each day. Tap × to remove.</div><div class="crs" id="crs"></div><div class="addrow"><input class="ni" id="crin" maxlength="40" placeholder="Add a course name"><button class="btn" id="cradd">__I_check__ Add</button></div></div>
+    <div class="glass rz scc" style="--d:1"><div class="k">My Chessable courses</div><div class="sub" style="font-size:12px">These are the choices for each day. Tap × to remove.</div><div class="crw"><div class="crA"><div class="crs" id="crs"></div><div class="addrow"><input class="ni" id="crin" maxlength="40" placeholder="Add a course name"><button class="btn" id="cradd">__I_check__ Add</button></div>
+      </div><div class="crB"><div class="k">Game format, one per week</div><div class="sub" style="font-size:12px" id="fmtnow"></div><textarea class="wnote" id="fmts" rows="4"></textarea></div></div></div>
   </div></div>
   <div class="spane" data-p="buddy"><div class="sbz">
     <div class="glass rz sbx">
@@ -1181,6 +1186,8 @@ function drawPanes() {
   $$("#cwk .cwd:not(.chill)").forEach(el => el.onclick = () => chessDaySheet(+el.dataset.w));
   $("#crs").innerHTML = (SS.courses || []).map((c, i) => `<span class="chip" style="--k:#7cc4ff">${icon("book")} ${esc(c)}<button data-i="${i}" aria-label="Remove ${esc(c)}">×</button></span>`).join("");
   $$("#crs button").forEach(b => b.onclick = () => { SS.courses.splice(+b.dataset.i, 1); commit(); });
+  { const ch0 = chess(clock() .getDay() === 0 ? addDays(clock(), 1) : clock()); $("#fmtnow").innerHTML = `One line per week, in order. This week: <b style="color:#7cc4ff">${esc(ch0.fmt)}</b>`; }
+  $("#fmts").value = (SS.formats || []).join("\n"); $("#fmts").onchange = e => { const v = e.target.value.split("\n").map(x => x.trim()).filter(Boolean); if (v.length) { SS.formats = v; commit(); } };
   $("#cradd").onclick = () => { const v = $("#crin").value.trim(); if (!v) return; SS.courses = [...(SS.courses || []), v]; commit(); };
   // buddy pane
   const B = SS.buddy || { name: "Sunny", tone: "kind" };

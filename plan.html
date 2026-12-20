@@ -204,10 +204,12 @@ const PHQ = (() => {
   const KEYN = { fork: "Forks", pin: "Pins", quietMove: "Quiet moves", advancedPawn: "Pawn breaks", endgame: "Endgames", rookEndgame: "Rook endgames", discoveredAttack: "Discovered attacks", mateIn2: "Mate in 2", mateIn3: "Mate in 3", defensiveMove: "Defend", storm: "Puzzle Storm", streak: "Puzzle Streak" };
   function chess(d) {
     const w = d.getDay(), ab = weekAB(d), pz = CHESS.puzzle[ab][w];
-    let course = CHESS.course[ab][w], pName = pz[0], pKeys = pz[1], games = CHESS.games[ab][w], own = false;
-    let O = null; try { O = (JSON.parse(localStorage.getItem("phq-settings-v1")) || {}).chess; } catch (e) { }
+    let SV = null; try { SV = JSON.parse(localStorage.getItem("phq-settings-v1")); } catch (e) { }
+    const F = (SV && SV.formats && SV.formats.length ? SV.formats : DEFAULT.formats), wi = Math.floor((mid(d) - START) / (7 * DAY)), fmt = F[((wi % F.length) + F.length) % F.length];
+    let course = CHESS.course[ab][w], pName = pz[0], pKeys = pz[1], games = w === 0 ? CHESS.games[ab][0] : fmt + " · then analyse", own = false;
+    const O = SV && SV.chess;
     const o = O && O[w]; if (o) { own = true; if (o.course) course = o.course; if (o.pz) { pName = KEYN[o.pz] || o.pz; pKeys = [o.pz]; } if (o.games) games = o.games; }
-    return { w, ab, own, course, puzzle: pName, pzKeys: pKeys, games, how: CHESS.how[w], links: pKeys.map(k => [(KEYN[k] || k) + " on Lichess", LI(k)]) };
+    return { w, ab, own, fmt, weekNo: wi, course, puzzle: pName, pzKeys: pKeys, games, how: CHESS.how[w], links: pKeys.map(k => [(KEYN[k] || k) + " on Lichess", LI(k)]) };
   }
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
@@ -217,6 +219,7 @@ const PHQ = (() => {
     reasons: ["Tired", "Busy", "Moved it", "Not feeling well", "Forgot"],
     ideas: ["Play a video game", "Call or visit a friend", "Go for a walk outside", "Watch an episode of something", "Play a fun chess variant", "Take a power nap", "Cook something new", "Play football or shoot hoops", "Listen to music, eyes closed", "Board game or cards with family"],
     courses: ["Sicilian Defense", "Positional study", "Pawn structures", "Endgames"], chess: {},
+    formats: ["Blitz 3+0", "Blitz 5+0", "Rapid 10+0", "Rapid 15+10"],
     blocks: [
       { id: "b1", cat: "bible", name: "Bible reading", min: 30, on: 1 },
       { id: "bf", cat: "meal", name: "Breakfast", min: 30, on: 1 },
@@ -252,7 +255,7 @@ const PHQ = (() => {
       case "poppy": return { sub: dur(b.min) + " of study", what: ["Learn and practise Poppy AI.", "Save one thing you can use this week."], links: [["Open Poppy AI", "https://getpoppy.ai"]] };
       case "gym": return { sub: dur(b.min) + (b.min >= 60 ? " or more" : ""), what: ["Warm up first, then train.", "Drink water. Stretch at the end."], links: [] };
       case "chess": return b.kind === "games"
-        ? { sub: ch.games, what: [ch.how, "Before the engine, find your own mistakes first.", "Then check with the engine and write one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
+        ? { sub: ch.games, what: ["This week: " + ch.fmt + " only. Play for about 40 min.", "Then 20 min analysis: your own mistakes first, then the engine.", ch.how, "Before the engine, find your own mistakes first.", "Then check with the engine and write one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
         : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles: " + ch.puzzle + ".", "Chessable: " + ch.course + (ch.w === 0 ? "." : " (do the drills too, they are puzzles)."), "Write down today's puzzle score."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
       case "meal": return { sub: dur(b.min), what: ["Away from the desk. Phone down."], links: [] };
       case "free": return { sub: dur(b.min) + " · games, friends, anything", what: ["Play a game, see friends, nap, walk. Anything that is not work.", "This is part of the plan, not a gap in it."], links: [] };
