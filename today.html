@@ -111,6 +111,7 @@ a{color:inherit}
 @media (max-width:860px){.brand small{display:none}.clock span{display:none}.tabs button{padding:8px 11px;font-size:12.5px}.app{padding:10px 12px}}
 @media (max-width:600px){.brand{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.sheet>.sb{display:block;width:100%;min-width:0}.sheet .sh-k{white-space:nowrap}
 </style></head>
 <body data-name="Productivity HQ" data-sub="Today" data-icon="sun"><script>/* Productivity HQ engine: one place that knows the whole plan.
    Every dashboard asks this file what today looks like; nothing is typed in by hand each day.
@@ -159,6 +160,8 @@ const PHQ = (() => {
     warn: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4M12 17v.2"/>',
     info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    xmark: '<path d="M6 6l12 12M18 6L6 18"/>',
+    skip: '<path d="M5 5l9 7-9 7V5z"/><path d="M19 5v14"/>',
     game: '<path d="M7.5 8h9a4.5 4.5 0 0 1 4.3 5.8l-1 3.4a2.4 2.4 0 0 1-4.1 1l-1.9-2.2h-3.6l-1.9 2.2a2.4 2.4 0 0 1-4.1-1l-1-3.4A4.5 4.5 0 0 1 7.5 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.1M17.5 13.5h.1"/>',
     bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   };
@@ -278,11 +281,15 @@ const PHQ = (() => {
   /* ---------- accountability: ticks, streak, level (saved on this device) ---------- */
   const DKEY = "phq-done-v1";
   const dkey = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  const doneAll = () => { try { return JSON.parse(localStorage.getItem(DKEY)) || {}; } catch (e) { return {}; } };
-  const doneOn = d => doneAll()[dkey(d)] || [];
-  function toggle(d, id) { const A = doneAll(), k = dkey(d), L = A[k] || []; const i = L.indexOf(id); if (i >= 0) L.splice(i, 1); else L.push(id); A[k] = L; try { localStorage.setItem(DKEY, JSON.stringify(A)); } catch (e) { } return i < 0; }
+  // each day: { blockId: { s: "started"|"done"|"skipped", at: "HH:MM", r: reason } } (old format: array of done ids)
+  const doneAll = () => { let A; try { A = JSON.parse(localStorage.getItem(DKEY)) || {}; } catch (e) { A = {}; } for (const k in A) if (Array.isArray(A[k])) { const o = {}; A[k].forEach(id => o[id] = { s: "done" }); A[k] = o; } return A; };
+  const logOn = d => doneAll()[dkey(d)] || {};
+  const stateOf = (d, id) => (logOn(d)[id] || {}).s || "";
+  const doneOn = d => { const L = logOn(d); return Object.keys(L).filter(k => L[k].s === "done"); };
+  function setState(d, id, st, r) { const A = doneAll(), k = dkey(d), L = A[k] || {}; if (!st) delete L[id]; else { const c = clock(); L[id] = { s: st, at: hhmm(c.getHours() * 60 + c.getMinutes()), ...(r ? { r } : {}), ...(L[id] && L[id].started ? { started: L[id].started } : {}) }; if (st === "started") L[id].started = L[id].at; } A[k] = L; try { localStorage.setItem(DKEY, JSON.stringify(A)); } catch (e) { } return L[id]; }
+  function toggle(d, id) { const on = stateOf(d, id) !== "done"; setState(d, id, on ? "done" : ""); return on; }
   const tickable = x => x.id && !["rest", "free", "meal"].includes(x.cat);
-  function score(d, S = settings()) { const L = day(d, S); if (L.rest) return { rest: true, done: 0, total: 0, frac: 0 }; const T = L.filter(tickable), D = doneOn(d); const done = T.filter(x => D.includes(x.id)).length; return { rest: false, done, total: T.length, frac: T.length ? done / T.length : 0, T, D }; }
+  function score(d, S = settings()) { const L = day(d, S); if (L.rest) return { rest: true, done: 0, total: 0, frac: 0 }; const T = L.filter(tickable), D = doneOn(d), G = logOn(d); const done = T.filter(x => D.includes(x.id)).length, skipped = T.filter(x => (G[x.id] || {}).s === "skipped").length, started = T.filter(x => (G[x.id] || {}).s === "started").length; return { rest: false, done, skipped, started, total: T.length, frac: T.length ? done / T.length : 0, T, D, G }; }
   const GOOD = .8;   // a day counts for the streak at 80 % of activities ticked
   function stats(t = clock()) {
     const S = settings(), A = doneAll(); let streak = 0, best = 0, run = 0, xp = 0;
@@ -299,7 +306,7 @@ const PHQ = (() => {
     return { streak, best: Math.max(best, streak), xp, lvl, title: TIT[Math.min(TIT.length - 1, lvl - 1)], lvlFrac: (xp - lo) / (hi - lo), toNext: hi - xp, today };
   }
   function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll() })))); }
-  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) A[k] = [...new Set([...(A[k] || []), ...v.d[k]])]; localStorage.setItem(DKEY, JSON.stringify(A)); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
+  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) { const src = Array.isArray(v.d[k]) ? Object.fromEntries(v.d[k].map(i => [i, { s: "done" }])) : v.d[k]; A[k] = { ...(A[k] || {}), ...src }; } localStorage.setItem(DKEY, JSON.stringify(A)); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
 
   /* confetti + a soft pop: the little reward when you tick something */
   function burst(x, y, big) {
@@ -339,7 +346,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, doneOn, toggle, tickable, score, stats, exportCode, importCode, burst, GOOD, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, GOOD, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -491,6 +498,26 @@ const PHQ = (() => {
 .di .tick.on{background:var(--k);border-color:var(--k)}.di .tick.on .ic{transform:scale(1)}
 .di.past.undone .tick{border-color:#ffb86b}
 .di.ticked{opacity:.6}
+
+/* check-ins */
+.ci-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ci-box{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.cist{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;font-size:12.5px;font-weight:750;background:rgba(166,239,127,.14);color:#c9f7b0;border:1px solid rgba(166,239,127,.35)}
+.cist .ic{width:14px;height:14px;stroke-width:2.6}
+.cist.skipped{background:rgba(255,184,107,.12);color:#ffd1a1;border-color:rgba(255,184,107,.35)}
+.nudge{display:inline-flex;align-items:center;gap:6px;margin-bottom:6px;padding:4px 10px;border-radius:999px;font-size:11.5px;font-weight:750;color:#ffd1a1;background:rgba(255,184,107,.12);border:1px solid rgba(255,184,107,.3);animation:nud 2.4s var(--soft) infinite}
+.nudge .ic{width:13px;height:13px}
+@keyframes nud{0%,100%{box-shadow:0 0 0 0 rgba(255,184,107,.0)}50%{box-shadow:0 0 0 5px rgba(255,184,107,.12)}}
+.tki.started{border-color:rgba(124,196,255,.55);background:rgba(124,196,255,.08)}
+.tki.started .bx{border-color:#7cc4ff;animation:pulse 1.6s var(--soft) infinite}.tki.started .bx .ic{transform:scale(.8);color:#7cc4ff;stroke-width:2.4}
+.tki.skipped{opacity:.75;border-style:dashed;border-color:rgba(255,184,107,.45)}
+.tki.skipped .bx{border-color:#ffb86b;background:rgba(255,184,107,.18)}.tki.skipped .bx .ic{transform:scale(.85);color:#ffb86b}
+.tki.skipped span:last-child{text-decoration:line-through;text-decoration-color:rgba(255,184,107,.6)}
+.di .tick.done{background:var(--k);border-color:var(--k)}.di .tick.done .ic{transform:scale(1)}
+.di .tick.started{border-color:#7cc4ff;animation:pulse 1.6s var(--soft) infinite}.di .tick.started .ic{transform:scale(.8);color:#7cc4ff;stroke-width:2.4}
+.di .tick.skipped{border-color:#ffb86b;background:rgba(255,184,107,.18)}.di .tick.skipped .ic{transform:scale(.85);color:#ffb86b}
+.di.skipd .tx b{text-decoration:line-through;text-decoration-color:rgba(255,184,107,.6)}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(124,196,255,.45)}50%{box-shadow:0 0 0 5px rgba(124,196,255,0)}}
 /* ---------- Settings ---------- */
 .stz{display:grid;grid-template-columns:300px 1fr;gap:12px;flex:1;min-height:0}
 .stl{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
@@ -610,13 +637,37 @@ const PHQ = (() => {
 
 <script>
 (() => {
-const { $, $$, icon, CAT, now, day, chess, hhmm, toMin, dur, durShort, clock, sheet, esc, settings, saveSettings, resetSettings, DEFAULT, clone, doneOn, toggle, tickable, score, stats, burst, exportCode, importCode, DOW3, addDays, weekStart, isRest } = PHQ;
-/* every detail card gets a "Mark done" button when the block can be ticked */
-const isDone = x => doneOn(clock()).includes(x.id);
-function blockSheet(x) { const h = PHQ.blockSheet(x); if (!tickable(x) || N && N.sleep) return h; const on = isDone(x); return h + `<div class="sh-links"><button class="btn${on ? " ghost" : ""}" id="shtick">${icon("check")} ${on ? "Done ✓ (tap to undo)" : "Mark done"}</button></div>`; }
+const { $, $$, icon, CAT, now, day, chess, hhmm, toMin, dur, durShort, clock, sheet, esc, settings, saveSettings, resetSettings, DEFAULT, clone, doneOn, toggle, tickable, stateOf, setState, logOn, score, stats, burst, exportCode, importCode, DOW3, addDays, weekStart, isRest } = PHQ;
+/* ---------- check-ins: Start -> Done, or Skip with a reason ---------- */
+const ST = x => stateOf(clock(), x.id);
+const isDone = x => ST(x) === "done";
+const REASONS = ["Tired", "Busy", "Moved it", "Not feeling well", "Forgot", "Other"];
+const stLabel = x => { const g = logOn(clock())[x.id] || {}; return g.s === "done" ? "Done" + (g.at ? " at " + g.at : "") : g.s === "skipped" ? "Skipped" + (g.r ? " · " + g.r.toLowerCase() : "") : g.s === "started" ? "Started at " + g.started : ""; };
+const stIcon = s => s === "done" ? "check" : s === "skipped" ? "x" : s === "started" ? "play" : "check";
+/* the buttons for a block, by its state */
+function ciButtons(x, big) {
+  const s = ST(x), B = (id, ic, txt, cls = "") => `<button class="btn ${cls}" data-ci="${id}">${icon(ic)} ${txt}</button>`;
+  if (!s) return B("start", "play", "I started") + B("done", "check", "Already done", "ghost") + B("skip", "skip", "Skip", "ghost");
+  if (s === "started") return B("done", "check", "Done!") + B("skip", "skip", "Skip", "ghost");
+  return `<span class="cist ${s}">${icon(stIcon(s))} ${esc(stLabel(x))}</span>` + B("undo", "info", "Undo", "ghost");
+}
+function wireCI(root, x, after) { root.querySelectorAll("[data-ci]").forEach(b => b.onclick = e => { e.stopPropagation(); act(x, b.dataset.ci, e.clientX, e.clientY, after); }); }
+function blockSheet(x) { const h = PHQ.blockSheet(x); if (!tickable(x) || (N && N.sleep) || (N && N.L.rest)) return h; return h + `<div class="ci-box"><div class="k">Check in</div><div class="ci-row">${ciButtons(x)}</div></div>`; }
 const _sheet = sheet;
-function openBlock(x, c) { _sheet(blockSheet(x), c); const b = $("#shtick"); if (b) b.onclick = e => { doTick(x, e.clientX, e.clientY); $(".veil").classList.remove("on"); }; }
-function doTick(x, cx, cy) { const was = score(clock()).done, on = toggle(clock(), x.id), sc = score(clock()); if (on) { burst(cx || innerWidth / 2, cy || innerHeight / 2, sc.done === sc.total); say(sc.done === sc.total ? pick(MSG.full) : pick(MSG.tick), "wow"); } refreshAll(); }
+const closeSheet = () => { const v = $(".veil"); if (v) v.classList.remove("on"); };
+function openBlock(x, c) { _sheet(blockSheet(x), c); const v = $(".veil"); if (v) wireCI(v, x, closeSheet); }
+/* quick check-in sheet: tap a tick box anywhere */
+function checkin(x) { const c = CAT[x.cat]; _sheet(`<div class="sh-top"><span class="sh-ic" style="--k:${c.c}">${icon(c.i)}</span><div><div class="sh-k">${hhmm(x.s)} – ${hhmm(x.e)}</div><h3>${esc(x.title)}${x.tag ? " · " + esc(x.tag) : ""}</h3></div></div><div class="ci-box"><div class="k">Check in</div><div class="ci-row">${ciButtons(x)}</div></div>`, c.c); wireCI($(".veil"), x, closeSheet); }
+function skipSheet(x, after) { const c = CAT[x.cat]; _sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#ffb86b">${icon("skip")}</span><div><div class="sh-k">Skip ${esc(x.title)}?</div><h3>No stress. Why?</h3></div></div><p class="sub" style="margin:10px 0 12px">Be honest: it helps your buddy spot patterns. Skips don't count as done.</p><div class="ci-row">${REASONS.map(r => `<button class="btn ghost" data-r="${r}">${esc(r)}</button>`).join("")}</div>`, "#ffb86b");
+  $$(".veil [data-r]").forEach(b => b.onclick = e => { setState(clock(), x.id, "skipped", b.dataset.r); closeSheet(); const sc = score(clock()); say(pick(b.dataset.r === "Moved it" ? MSG.moved : MSG.skip), "meh"); refreshAll(); }); }
+function act(x, a, cx, cy, after) {
+  if (a === "skip") { skipSheet(x); return; }
+  if (a === "undo") { setState(clock(), x.id, ""); say("Undone. Tap again when you're ready.", ""); }
+  if (a === "start") { setState(clock(), x.id, "started"); say(pick(MSG.start).replace("{b}", x.title), "wow"); burst(cx || innerWidth / 2, cy || innerHeight / 2); }
+  if (a === "done") { setState(clock(), x.id, "done"); const sc = score(clock()); burst(cx || innerWidth / 2, cy || innerHeight / 2, sc.done === sc.total); say(sc.done === sc.total ? pick(MSG.full) : pick(MSG.tick), "wow"); }
+  if (after) after(); refreshAll();
+}
+function doTick(x) { checkin(x); }
 document.querySelectorAll("section").forEach(s => s.innerHTML = s.innerHTML.replace(/__I_(\w+)__/g, (_, k) => icon(k)));
 const C = x => CAT[x.cat];
 let N;
@@ -628,12 +679,12 @@ function drawNow() {
   const R = 52, L = 2 * Math.PI * R, frac = Math.min(1, Math.max(0, N.frac));
   const leftTxt = N.left >= 60 ? durShort(N.left) : Math.ceil(N.left) + "m";
   card.innerHTML = `<div class="nhead"><span class="live"><span class="dot"></span>${N.sleep ? "Rest now" : "Right now"} · ${esc(c.n)}</span><span class="chip" style="--k:${c.c}">${icon("clock")} ${hhmm(x.s)} – ${hhmm(x.e)}</span></div>
-    <div class="nbody"><div class="ntxt"><h2>${esc(x.title)}</h2><div class="ns">${esc(x.sub)}</div><ul>${x.what.slice(0, 3).map(w => `<li>${icon("check")}<span>${esc(w)}</span></li>`).join("")}</ul></div>
+    <div class="nbody"><div class="ntxt">${tickable(x) && !N.sleep && !ST(x) && N.m - x.s >= 10 ? `<div class="nudge">${icon("bell")} ${Math.round(N.m - x.s)} min in. Did you start? Tap I started.</div>` : ""}<h2>${esc(x.title)}</h2><div class="ns">${esc(x.sub)}</div><ul>${x.what.slice(0, 3).map(w => `<li>${icon("check")}<span>${esc(w)}</span></li>`).join("")}</ul></div>
     <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/><circle class="arc" cx="60" cy="60" r="${R}" fill="none" stroke="${c.c}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.6s var(--ease);filter:drop-shadow(0 0 6px ${c.c})"/></svg><div class="rt"><b>${leftTxt}</b><span>left</span></div></div></div>
-    <div class="nfoot">${tickable(x) && !N.sleep ? `<button class="btn${isDone(x) ? " ghost" : ""}" id="nowtick">${icon("check")} ${isDone(x) ? "Done ✓" : "Mark done"}</button>` : ""}${N.sleep || !tickable(x) ? "" : `<button class="btn ghost" id="gofocus">${icon("play")} Focus</button>`}<button class="btn ghost" id="godet">${icon("info")} Steps${x.links.length ? " + links" : ""}</button><span class="mute">${N.sleep ? "Wake at " + N.L.S.wake : N.L.rest ? "No tracking today" : score(clock()).done + " of " + score(clock()).total + " done today"}</span></div>`;
+    <div class="nfoot">${tickable(x) && !N.sleep && !N.L.rest ? `<span class="ci-row" id="nowci">${ciButtons(x)}</span>` : ""}${N.sleep || !tickable(x) || ST(x) === "done" || ST(x) === "skipped" ? "" : `<button class="btn ghost" id="gofocus">${icon("clock")} Timer</button>`}<button class="btn ghost" id="godet">${icon("info")} Steps${x.links.length ? " + links" : ""}</button><span class="mute">${N.sleep ? "Wake at " + N.L.S.wake : N.L.rest ? "No tracking today" : score(clock()).done + " of " + score(clock()).total + " done today"}</span></div>`;
   PHQ.later(() => { const a = card.querySelector(".arc"); if (a) a.style.strokeDashoffset = L * (1 - frac); });
   $("#godet").onclick = () => openBlock(x, c.c);
-  const nt = $("#nowtick"); if (nt) nt.onclick = e => doTick(x, e.clientX, e.clientY);
+  const nc = $("#nowci"); if (nc) wireCI(nc, x);
   const gf = $("#gofocus"); if (gf) gf.onclick = () => { window.PHQgo(3); };
   const nxt = (el, b, lbl) => { if (!b) { el.innerHTML = ""; return; } const cc = C(b), inMin = (b.s - N.m + (N.sleep && N.m > b.s ? 1440 : 0));
     el.style.setProperty("--k", cc.c); el.innerHTML = `<span class="ibox" style="--k:${cc.c}">${icon(cc.i)}</span><div><div class="k">${lbl}</div><b>${esc(b.title)}</b><div class="sub">${esc(b.sub)}</div></div><div class="when"><b>${inMin > 0 ? "in " + durShort(inMin) : "now"}</b><br>at ${hhmm(b.s)}</div>`;
@@ -664,11 +715,11 @@ function drawNow() {
 /* ---------- Day ---------- */
 function drawDay() {
   const n = now(clock()), L = n.L, half = Math.ceil(L.length / 2);
-  const D = doneOn(clock());
-  const row = (y, i) => { const c = C(y), past = !n.sleep && y.e <= n.m, cur = i === n.i; return `<div class="di ${past ? "past" : ""} ${tickable(y) && !D.includes(y.id) ? "undone" : ""} ${D.includes(y.id) ? "ticked" : ""} ${cur ? "cur" : ""} ${y.cat === "rest" && !cur ? "brk" : ""}" data-i="${i}" style="--k:${c.c}"><span class="tm">${hhmm(y.s)}</span><span class="ib">${icon(c.i)}</span><span class="tx"><b>${y.cat === "rest" && !cur ? esc(y.title + " · " + durShort(y.e - y.s)) : esc(y.title)}</b><span>${esc(y.sub)}</span></span><span class="du">${durShort(y.e - y.s)}</span>${tickable(y) ? `<span class="tick ${D.includes(y.id) ? "on" : ""}" data-t="${i}" role="checkbox" aria-checked="${D.includes(y.id)}" aria-label="Done">${icon("check")}</span>` : ""}</div>`; };
+  const D = doneOn(clock()), G = logOn(clock());
+  const row = (y, i) => { const c = C(y), past = !n.sleep && y.e <= n.m, cur = i === n.i; return `<div class="di ${past ? "past" : ""} ${tickable(y) && !(G[y.id]) ? "undone" : ""} ${D.includes(y.id) ? "ticked" : ""} ${(G[y.id] || {}).s === "skipped" ? "skipd" : ""} ${cur ? "cur" : ""} ${y.cat === "rest" && !cur ? "brk" : ""}" data-i="${i}" style="--k:${c.c}"><span class="tm">${hhmm(y.s)}</span><span class="ib">${icon(c.i)}</span><span class="tx"><b>${y.cat === "rest" && !cur ? esc(y.title + " · " + durShort(y.e - y.s)) : esc(y.title)}</b><span>${esc(y.sub)}</span></span><span class="du">${durShort(y.e - y.s)}</span>${tickable(y) ? `<span class="tick ${(G[y.id] || {}).s || ""}" data-t="${i}" role="button" aria-label="Check in: ${esc(y.title)}">${icon(stIcon((G[y.id] || {}).s))}</span>` : ""}</div>`; };
   const col = (lbl, arr, off) => `<div class="glass dcol rz" style="--d:${off ? 1 : 0}"><div class="k">${lbl}</div><div class="dl">${arr.map((y, j) => row(y, j + off)).join("")}</div></div>`;
   $("#dcols").innerHTML = col("Morning", L.slice(0, half), 0) + col("Afternoon + evening", L.slice(half), half);
-  $$("#dcols .di").forEach(r => r.onclick = e => { const y = L[+r.dataset.i], tk = e.target.closest(".tick"); if (tk) { e.stopPropagation(); doTick(y, e.clientX, e.clientY); return; } openBlock(y, C(y).c); });
+  $$("#dcols .di").forEach(r => r.onclick = e => { const y = L[+r.dataset.i], tk = e.target.closest(".tick"); if (tk) { e.stopPropagation(); checkin(y); return; } openBlock(y, C(y).c); });
 }
 
 /* ---------- Focus timer (saved on this device, survives tab changes and reloads) ---------- */
@@ -706,38 +757,48 @@ function drawFocusOn() {
 
 /* ---------- Buddy ---------- */
 const MSG = {
+  start: ["Let's go! {b} has started. Phone away.", "Started. I'm watching the clock for you.", "Locked in. Come back and tap Done when it's finished."],
+  skip: ["Skipped. That's OK. Honest beats perfect. Win the next one.", "Noted. Don't let one skip turn into two."],
+  moved: ["Moved it: fine, just make sure it happens later today."],
   tick: ["Yes! One more down.", "That's how it's done.", "Nice. Keep the run going.", "Locked in. Next one.", "Another win. Love it."],
   full: ["FULL DAY! Every single block. You're on fire.", "100 %. That's a perfect day. Go enjoy your evening."],
   morning: ["Morning! First up: {next}. Let's start strong.", "New day, clean slate. {next} first."],
   track: ["{done} of {total} done. Next win: {next}.", "You're on track. {next} is next.", "Steady. {done} down, {left} to go."],
-  behind: ["You've got {miss} not ticked yet. Did them? Tap them. If not, no stress: just win the next one.", "A bit behind ({miss} open). One block at a time. {next} is next."],
+  notstarted: ["{cur} started {ago} min ago. Have you started? Tap Check in now.", "Hey, it's {cur} time. Tap I started so I know you're on it."],
+  going: ["You're on {cur}. Focus. Tap Done when it's finished.", "{cur} is going. Proud of you. Keep at it."],
+  behind: ["{miss} blocks with no check-in yet. Did them? Tap them. Skipped? Say so, no stress.", "A bit behind ({miss} open). One block at a time. {next} is next."],
   play: ["Play time! Games, friends, anything. You earned it.", "Go have fun. Work can wait. Back at {nextAt}."],
   chill: ["Sunday = chill day. No plan, no tracking. Do whatever you want.", "It's chill day. Rest, play, recharge. Your streak is safe."],
   night: ["Sleep well. Tomorrow starts with {next}.", "Good night. Big day tomorrow."],
 };
 let MI = 0; const pick = a => a[(MI++ + new Date().getHours()) % a.length];
 function fill(s, o) { return s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? ""); }
-function say(txt, mood) { const b = $("#bubble"), o = $("#orb"); if (!b) return; b.classList.remove("swap"); void b.offsetWidth; b.textContent = txt; b.classList.add("swap"); if (mood) { o.className = "orb " + mood + " pop"; setTimeout(() => o.classList.remove("pop"), 700); } }
+let LAST = null;
+function say(txt, mood) { LAST = { txt, mood, t: Date.now() }; const b = $("#bubble"), o = $("#orb"); if (!b) return; b.classList.remove("swap"); void b.offsetWidth; b.textContent = txt; b.classList.add("swap"); if (mood) { o.className = "orb " + mood + " pop"; setTimeout(() => o.classList.remove("pop"), 700); } }
 function mood() {
-  const n = now(clock()), sc = score(clock()), past = sc.T ? sc.T.filter(x => x.e <= n.m && !sc.D.includes(x.id)) : [];
+  const n = now(clock()), sc = score(clock()), past = sc.T ? sc.T.filter(x => x.e <= n.m && !(sc.G || {})[x.id]) : [];
   const nx = n.L.slice(Math.max(0, n.i)).find(y => tickable(y) && !(sc.D || []).includes(y.id));
   const o = { done: sc.done, total: sc.total, left: sc.total - sc.done, miss: past.length, next: nx ? nx.title : "rest", nextAt: n.next ? hhmm(n.next.s) : "" };
   if (n.L.rest) return ["chill", "#c7b8ff", fill(pick(MSG.chill), o)];
   if (n.sleep) { const t = n.NL && n.NL.find(tickable); o.next = t ? t.title.toLowerCase() : "a fresh start"; return ["sleepy", "#8a8ff0", fill(pick(MSG.night), o)]; }
   if (sc.total && sc.done === sc.total) return ["wow", "#a6ef7f", pick(MSG.full)];
   if (n.cur.cat === "free") return ["", "#c7b8ff", fill(pick(MSG.play), o)];
+  const cb = n.cur, cs = (sc.G || {})[cb.id];
+  if (tickable(cb) && !cs && n.m - cb.s >= 10) return ["meh", "#ffb86b", fill(pick(MSG.notstarted), { cur: cb.title, ago: Math.round(n.m - cb.s) })];
+  if (tickable(cb) && cs && cs.s === "started") return ["", "#7cc4ff", fill(pick(MSG.going), { cur: cb.title })];
   if (past.length >= 2) return ["meh", "#ffb86b", fill(pick(MSG.behind), o)];
   if (sc.done === 0 && n.m < n.L.wake + 120) return ["", "#8be9d6", fill(pick(MSG.morning), o)];
   return ["", "#8be9d6", fill(pick(MSG.track), o)];
 }
 function drawBuddy() {
-  const [md, col, txt] = mood(), st = stats(), sc = st.today;
+  let [md, col, txt] = mood(); const st = stats(), sc = st.today;
+  if (LAST && Date.now() - LAST.t < 9000) { txt = LAST.txt; md = LAST.mood || md; }
   $("#bud").style.setProperty("--m", col);
   $("#bud").innerHTML = `<div class="k">Your buddy</div><div class="orb ${md}" id="orb"><div class="eyes"><i></i><i></i></div><div class="mouth"></div></div><div class="bubble" id="bubble">${esc(txt)}</div>
-    <div class="acts">${sc.rest ? "" : `<button class="btn" id="bnext">${icon("check")} Tick what I did</button>`}<button class="btn ghost" id="bcheer">${icon("spark")} Hype me up</button></div>`;
+    <div class="acts">${sc.rest ? "" : `<button class="btn" id="bnext">${icon("check")} Check in now</button>`}<button class="btn ghost" id="bcheer">${icon("spark")} Hype me up</button></div>`;
   $("#orb").onclick = () => { $("#orb").classList.add("pop"); setTimeout(() => $("#orb").classList.remove("pop"), 700); };
   $("#bcheer").onclick = e => { const H = ["You said you'd do it. Now do it. You've got this.", "Every block you finish is a vote for who you want to be.", "Small wins every day beat big plans. Go get the next one.", "Future you is already proud. Don't let him down.", "Champions do the boring stuff on the days they don't feel like it."]; say(pick(H), "wow"); burst(e.clientX, e.clientY); };
-  const bn = $("#bnext"); if (bn) bn.onclick = () => $("#blist .tki:not(.on)") ? $("#blist .tki:not(.on)").animate([{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }], { duration: 500, easing: "cubic-bezier(.34,1.56,.64,1)" }) : say("All done already. Legend.", "wow");
+  const bn = $("#bnext"); if (bn) bn.onclick = () => { const n2 = now(clock()), G2 = logOn(clock()), T2 = score(clock()).T || [], cur = T2.find(y => y.s <= n2.m && n2.m < y.e && !(G2[y.id] && G2[y.id].s !== "started")) || T2.find(y => G2[y.id] && G2[y.id].s === "started") || T2.find(y => !G2[y.id]); if (cur) checkin(cur); else say("All checked in already. Legend.", "wow"); }; if (0) bn.onclick = () => $("#blist .tki:not(.on)") ? $("#blist .tki:not(.on)").animate([{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }], { duration: 500, easing: "cubic-bezier(.34,1.56,.64,1)" }) : say("All done already. Legend.", "wow");
   // today ring
   const R = 40, L = 2 * Math.PI * R, fr = sc.rest ? 0 : sc.frac;
   $("#bring").innerHTML = `<div class="rg"><svg viewBox="0 0 96 96"><defs><linearGradient id="rgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be9d6"/><stop offset="1" stop-color="#b49cff"/></linearGradient></defs><circle cx="48" cy="48" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/><circle class="ra" cx="48" cy="48" r="${R}" fill="none" stroke="url(#rgg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.4s var(--ease)"/></svg><div><b>${sc.rest ? "—" : sc.done + "/" + sc.total}</b><span>TODAY</span></div></div>
@@ -748,11 +809,11 @@ function drawBuddy() {
   PHQ.later(() => $$("#bfire i[data-w]").forEach(i => i.style.width = Math.max(3, i.dataset.w) + "%"));
   // checklist + week
   const n0 = clock(), ws = weekStart(n0), wk = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(ws, i));
-  const D = doneOn(n0), T = sc.T || [], nm = n0.getHours() * 60 + n0.getMinutes();
-  $("#blist").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">${sc.rest ? "Nothing to tick today" : "Tap to tick"}</div><span class="mute" style="font-size:11.5px">+10 XP each · +50 for a full day</span></div>
-    <div class="tk">${sc.rest ? `<div class="sub" style="grid-column:1/-1">Enjoy your Sunday. Tracking starts again on Monday.</div>` : T.map((x, i) => `<div class="tki ${D.includes(x.id) ? "on" : ""} ${!D.includes(x.id) && x.e <= nm ? "miss" : ""}" data-i="${i}" style="--k:${CAT[x.cat].c}"><span class="bx">${icon("check")}</span><span>${esc(x.title.replace(" + analysis", ""))}${x.tag ? " " + x.tag.split(" of")[0] : ""}</span></div>`).join("")}</div>
+  const D = doneOn(n0), G = logOn(n0), T = sc.T || [], nm = n0.getHours() * 60 + n0.getMinutes();
+  $("#blist").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">${sc.rest ? "Nothing to check in today" : "Check in: tap a block"}</div><span class="mute" style="font-size:11.5px">${sc.rest ? "" : `<b style="color:#a6ef7f">${sc.done} done</b> · <b style="color:#7cc4ff">${sc.started} going</b> · <b style="color:#ffb86b">${sc.skipped} skipped</b> · +10 XP each`}</span></div>
+    <div class="tk">${sc.rest ? `<div class="sub" style="grid-column:1/-1">Enjoy your Sunday. Tracking starts again on Monday.</div>` : T.map((x, i) => `<div class="tki ${(G[x.id] || {}).s || ""} ${D.includes(x.id) ? "on" : ""} ${!G[x.id] && x.e <= nm ? "miss" : ""}" data-i="${i}" style="--k:${CAT[x.cat].c}"><span class="bx">${icon(stIcon((G[x.id] || {}).s))}</span><span>${esc(x.title.replace(" + analysis", ""))}${x.tag ? " " + x.tag.split(" of")[0] : ""}</span></div>`).join("")}</div>
     <div class="wkd">${wk.map(d => { const s = score(d), td = PHQ.dkey(d) === PHQ.dkey(n0); return `<i class="${td ? "td" : ""} ${s.rest ? "chill" : ""}" title="${DOW3[d.getDay()]}">${s.rest ? "" : `<u style="height:${Math.round(s.frac * 100)}%"></u>`}<b>${s.rest ? "chill" : DOW3[d.getDay()]}</b></i>`; }).join("")}</div>`;
-  $$("#blist .tki").forEach(el => el.onclick = e => doTick(T[+el.dataset.i], e.clientX, e.clientY));
+  $$("#blist .tki").forEach(el => el.onclick = () => checkin(T[+el.dataset.i]));
 }
 function refreshAll() { drawNow(); drawDay(); drawBuddy(); }
 
