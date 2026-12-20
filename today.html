@@ -204,12 +204,19 @@ const PHQ = (() => {
   const KEYN = { fork: "Forks", pin: "Pins", quietMove: "Quiet moves", advancedPawn: "Pawn breaks", endgame: "Endgames", rookEndgame: "Rook endgames", discoveredAttack: "Discovered attacks", mateIn2: "Mate in 2", mateIn3: "Mate in 3", defensiveMove: "Defend", storm: "Puzzle Storm", streak: "Puzzle Streak" };
   function chess(d) {
     const w = d.getDay(), ab = weekAB(d), pz = CHESS.puzzle[ab][w];
-    return { w, ab, course: CHESS.course[ab][w], puzzle: pz[0], pzKeys: pz[1], games: CHESS.games[ab][w], how: CHESS.how[w], links: pz[1].map(k => [(KEYN[k] || k) + " on Lichess", LI(k)]) };
+    let course = CHESS.course[ab][w], pName = pz[0], pKeys = pz[1], games = CHESS.games[ab][w], own = false;
+    let O = null; try { O = (JSON.parse(localStorage.getItem("phq-settings-v1")) || {}).chess; } catch (e) { }
+    const o = O && O[w]; if (o) { own = true; if (o.course) course = o.course; if (o.pz) { pName = KEYN[o.pz] || o.pz; pKeys = [o.pz]; } if (o.games) games = o.games; }
+    return { w, ab, own, course, puzzle: pName, pzKeys: pKeys, games, how: CHESS.how[w], links: pKeys.map(k => [(KEYN[k] || k) + " on Lichess", LI(k)]) };
   }
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
   const DEFAULT = {
-    v: 2, wake: "06:00", bed: "23:00", brk: 15, rest: [0],
+    v: 2, wake: "06:00", bed: "23:00", brk: 15, rest: [0], goal: 80, theme: "aurora", sound: 1, nudge: 10,
+    buddy: { name: "Sunny", tone: "kind" },
+    reasons: ["Tired", "Busy", "Moved it", "Not feeling well", "Forgot"],
+    ideas: ["Play a video game", "Call or visit a friend", "Go for a walk outside", "Watch an episode of something", "Play a fun chess variant", "Take a power nap", "Cook something new", "Play football or shoot hoops", "Listen to music, eyes closed", "Board game or cards with family"],
+    courses: ["Sicilian Defense", "Positional study", "Pawn structures", "Endgames"], chess: {},
     blocks: [
       { id: "b1", cat: "bible", name: "Bible reading", min: 30, on: 1 },
       { id: "bf", cat: "meal", name: "Breakfast", min: 30, on: 1 },
@@ -230,13 +237,14 @@ const PHQ = (() => {
   };
   const SKEY = "phq-settings-v1";
   const clone = o => JSON.parse(JSON.stringify(o));
-  function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; } return s; } } catch (e) { } return clone(DEFAULT); }
+  function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { for (const k in DEFAULT) if (s[k] === undefined) s[k] = clone(DEFAULT[k]); if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; } return s; } } catch (e) { } return clone(DEFAULT); }
   function saveSettings(s) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { } }
   function resetSettings() { try { localStorage.removeItem(SKEY); } catch (e) { } }
   const isDefault = () => { try { return !localStorage.getItem(SKEY); } catch (e) { return true; } };
 
   /* what each kind of block asks of you (plain, the same every day; only chess changes) */
-  function info(b, d, nth, of) {
+  function info(b, d, nth, of) { const I = info0(b, d, nth, of); if (b.steps && b.steps.length) I.what = b.steps; if (b.link) I.links = [[b.linkName || "Your link", b.link], ...I.links]; return I; }
+  function info0(b, d, nth, of) {
     const ch = chess(d);
     switch (b.cat) {
       case "bible": return { sub: "Reading " + nth + " of " + of + " · " + b.min + " min", what: ["Read slowly. Pick one line to keep.", "Pray for a few minutes when you finish."], links: [["Open the Bible", "https://www.bible.com"]] };
@@ -253,6 +261,10 @@ const PHQ = (() => {
   }
 
   /* ---------- the day plan: blocks in your order, a break after each activity, free time at the end ---------- */
+  const SHKEY = "phq-shift-v1";
+  const shiftAll = () => { try { return JSON.parse(localStorage.getItem(SHKEY)) || {}; } catch (e) { return {}; } };
+  const shiftOn = d => shiftAll()[dkey(d)] || null;
+  function setShift(d, from, by) { const A = shiftAll(), k = dkey(d); if (!by) delete A[k]; else A[k] = { from, by }; try { localStorage.setItem(SHKEY, JSON.stringify(A)); } catch (e) { } }
   const isRest = (d, S = settings()) => (S.rest || [0]).includes(d.getDay());
   function day(d, S = settings()) {
     if (isRest(d, S)) { const w = toMin(S.wake), b = toMin(S.bed) <= w ? toMin(S.bed) + 1440 : toMin(S.bed); const L = [{ s: w, e: b, cat: "free", title: "Chill day", sub: DOW[d.getDay()] + " · do whatever you want", what: ["No plan and no tracking today.", "Rest, play, church, friends: your call.", "Your streak is safe. Chill days never break it."], links: [], tag: "" }]; L.over = 0; L.bed = b; L.wake = w; L.S = S; L.rest = true; return L; }
@@ -267,6 +279,7 @@ const PHQ = (() => {
       const calm = c => c === "meal" || c === "free";
       if (nx && !calm(b.cat) && !calm(nx.cat) && S.brk > 0) { L.push({ s: t, e: t + S.brk, cat: "rest", title: "Break", sub: S.brk + " min · stand up, water", what: ["Stand up, drink water, look away from screens."], links: [], tag: "" }); t += S.brk; }
     });
+    const sh = shiftOn(d); if (sh && sh.by) { L.forEach(x => { if (x.s >= sh.from) { x.s += sh.by; x.e += sh.by; } }); if (t > sh.from) t += sh.by; L.late = sh; const at = L.findIndex(x => x.s >= sh.from + sh.by); L.splice(at < 0 ? L.length : at, 0, { s: sh.from, e: sh.from + sh.by, cat: "rest", title: "Catching up", sub: "+" + sh.by + " min · you pushed the day later", what: ["Finish what you were on, then start the next block fresh."], links: [], tag: "" }); }
     if (t < bed) L.push({ s: t, e: bed, cat: "free", title: "Evening play time", sub: "Games, friends, family, chill", what: ["Your time: games, friends, family, anything.", "Last 30 min before bed: screens away."], links: [], tag: "" });
     L.over = Math.max(0, t - bed); L.bed = bed; L.wake = toMin(S.wake); L.S = S;
     return L;
@@ -294,17 +307,17 @@ const PHQ = (() => {
   function toggle(d, id) { const on = stateOf(d, id) !== "done"; setState(d, id, on ? "done" : ""); return on; }
   const tickable = x => x.id && !["rest", "free", "meal"].includes(x.cat);
   function score(d, S = settings()) { const L = day(d, S); if (L.rest) return { rest: true, done: 0, total: 0, frac: 0 }; const T = L.filter(tickable), D = doneOn(d), G = logOn(d); const done = T.filter(x => D.includes(x.id)).length, skipped = T.filter(x => (G[x.id] || {}).s === "skipped").length, started = T.filter(x => (G[x.id] || {}).s === "started").length; return { rest: false, done, skipped, started, total: T.length, frac: T.length ? done / T.length : 0, T, D, G }; }
-  const GOOD = .8;   // a day counts for the streak at 80 % of activities ticked
+  const goalF = () => (settings().goal || 80) / 100;   // a day counts for the streak at this share of blocks done (Settings)
   function stats(t = clock()) {
     const S = settings(), A = doneAll(); let streak = 0, best = 0, run = 0, xp = 0;
-    const today = score(t, S), todayGood = !today.rest && today.frac >= GOOD;
+    const today = score(t, S), todayGood = !today.rest && today.frac >= goalF();
     // walk back from yesterday (today only adds once it is good); chill days are skipped, never break it
-    for (let k = 1; k < 400; k++) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= GOOD) streak++; else break; }
+    for (let k = 1; k < 400; k++) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= goalF()) streak++; else break; }
     if (todayGood) streak++;
     // xp + best streak over everything stored
     const keys = Object.keys(A).sort(); let prev = null;
     keys.forEach(k => { const [y, m, dd] = k.split("-").map(Number), d = new Date(y, m - 1, dd), sc = score(d, S); xp += sc.done * 10 + (sc.total && sc.done === sc.total ? 50 : 0); });
-    for (let k = 120; k >= 0; k--) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= GOOD) { run++; best = Math.max(best, run); } else if (k > 0) run = 0; }
+    for (let k = 120; k >= 0; k--) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= goalF()) { run++; best = Math.max(best, run); } else if (k > 0) run = 0; }
     const TIT = ["Rookie", "Starter", "Grinder", "Locked in", "Machine", "Beast", "Elite", "Legend"];
     const lvl = Math.floor(Math.sqrt(xp / 120)) + 1, lo = Math.pow(lvl - 1, 2) * 120, hi = Math.pow(lvl, 2) * 120;
     return { streak, best: Math.max(best, streak), xp, lvl, title: TIT[Math.min(TIT.length - 1, lvl - 1)], lvlFrac: (xp - lo) / (hi - lo), toNext: hi - xp, today };
@@ -325,8 +338,49 @@ const PHQ = (() => {
     const g = c.getContext("2d"); g.scale(dpr, dpr); const cols = ["#8be9d6", "#b49cff", "#f3d27a", "#ff9e7a", "#7cc4ff", "#a6ef7f", "#f58fd4"];
     const N = big ? 160 : 36, P = Array.from({ length: N }, () => { const a = big ? Math.random() * Math.PI * 2 : -Math.PI / 2 + (Math.random() - .5) * 2.2, v = (big ? 7 : 5) + Math.random() * (big ? 9 : 5); return { x: big ? W / 2 : x, y: big ? H * .45 : y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (big ? 3 : 1), r: 3 + Math.random() * 4, c: cols[Math.random() * cols.length | 0], rot: Math.random() * 6, vr: (Math.random() - .5) * .4, sq: Math.random() < .5 }; });
     const t0 = performance.now(); (function f(t) { const k = (t - t0) / 1000; g.clearRect(0, 0, W, H); P.forEach(p => { p.vy += .32; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr; g.save(); g.globalAlpha = Math.max(0, 1 - k / (big ? 2.6 : 1.4)); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.c; if (p.sq) g.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); else { g.beginPath(); g.arc(0, 0, p.r / 1.4, 0, 7); g.fill(); } g.restore(); }); if (k < (big ? 2.6 : 1.4)) requestAnimationFrame(f); else c.remove(); })(t0);
-    try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), gg = a.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(big ? 523 : 660, a.currentTime); o.frequency.exponentialRampToValueAtTime(big ? 1046 : 990, a.currentTime + .12); gg.gain.setValueAtTime(.0001, a.currentTime); gg.gain.exponentialRampToValueAtTime(.12, a.currentTime + .02); gg.gain.exponentialRampToValueAtTime(.0001, a.currentTime + (big ? .7 : .3)); o.connect(gg).connect(a.destination); o.start(); o.stop(a.currentTime + .8); } catch (e) { }
+    if (settings().sound) try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), gg = a.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(big ? 523 : 660, a.currentTime); o.frequency.exponentialRampToValueAtTime(big ? 1046 : 990, a.currentTime + .12); gg.gain.setValueAtTime(.0001, a.currentTime); gg.gain.exponentialRampToValueAtTime(.12, a.currentTime + .02); gg.gain.exponentialRampToValueAtTime(.0001, a.currentTime + (big ? .7 : .3)); o.connect(gg).connect(a.destination); o.start(); o.stop(a.currentTime + .8); } catch (e) { }
   }
+
+  /* ---------- colour themes (Settings → Look) ---------- */
+  const THEMES = { aurora: ["Aurora", "#8be9d6", "#b49cff"], sunset: ["Sunset", "#ffb38a", "#ff7eb3"], ocean: ["Ocean", "#7cc4ff", "#6fe3c5"], forest: ["Forest", "#a6ef7f", "#5fd4a0"], gold: ["Gold", "#f3d27a", "#ff9e7a"], berry: ["Berry", "#f58fd4", "#9d8cff"] };
+  function applyTheme(k) { const T = THEMES[k || settings().theme] || THEMES.aurora, r = document.documentElement.style; r.setProperty("--a1", T[1]); r.setProperty("--a2", T[2]); r.setProperty("--grad", `linear-gradient(135deg,${T[1]},${T[2]})`); }
+  applyTheme();
+
+  /* ---------- a verse for each Bible reading (KJV, public domain) ---------- */
+  const VERSES = [
+    ["The LORD is my shepherd; I shall not want.", "Psalm 23:1"],
+    ["I can do all things through Christ which strengtheneth me.", "Philippians 4:13"],
+    ["Trust in the LORD with all thine heart; and lean not unto thine own understanding.", "Proverbs 3:5"],
+    ["In all thy ways acknowledge him, and he shall direct thy paths.", "Proverbs 3:6"],
+    ["Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest.", "Joshua 1:9"],
+    ["But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.", "Isaiah 40:31"],
+    ["And we know that all things work together for good to them that love God, to them who are the called according to his purpose.", "Romans 8:28"],
+    ["But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you.", "Matthew 6:33"],
+    ["God is our refuge and strength, a very present help in trouble.", "Psalm 46:1"],
+    ["For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.", "2 Timothy 1:7"],
+    ["Thy word is a lamp unto my feet, and a light unto my path.", "Psalm 119:105"],
+    ["Come unto me, all ye that labour and are heavy laden, and I will give you rest.", "Matthew 11:28"],
+    ["And let us not be weary in well doing: for in due season we shall reap, if we faint not.", "Galatians 6:9"],
+    ["And whatsoever ye do, do it heartily, as to the Lord, and not unto men.", "Colossians 3:23"],
+    ["This is the day which the LORD hath made; we will rejoice and be glad in it.", "Psalm 118:24"],
+    ["His compassions fail not. They are new every morning: great is thy faithfulness.", "Lamentations 3:22-23"],
+    ["If any of you lack wisdom, let him ask of God, that giveth to all men liberally, and upbraideth not; and it shall be given him.", "James 1:5"],
+    ["Commit thy works unto the LORD, and thy thoughts shall be established.", "Proverbs 16:3"],
+    ["Delight thyself also in the LORD; and he shall give thee the desires of thine heart.", "Psalm 37:4"],
+    ["Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee.", "Isaiah 41:10"],
+    ["Whatsoever thy hand findeth to do, do it with thy might.", "Ecclesiastes 9:10"],
+    ["Casting all your care upon him; for he careth for you.", "1 Peter 5:7"],
+    ["So teach us to number our days, that we may apply our hearts unto wisdom.", "Psalm 90:12"],
+    ["Keep thy heart with all diligence; for out of it are the issues of life.", "Proverbs 4:23"],
+    ["Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.", "Matthew 5:16"],
+    ["Be still, and know that I am God.", "Psalm 46:10"],
+    ["The steps of a good man are ordered by the LORD: and he delighteth in his way.", "Psalm 37:23"],
+    ["Be not overcome of evil, but overcome evil with good.", "Romans 12:21"],
+    ["Iron sharpeneth iron; so a man sharpeneth the countenance of his friend.", "Proverbs 27:17"],
+    ["For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.", "John 3:16"],
+    ["The LORD bless thee, and keep thee.", "Numbers 6:24"],
+  ];
+  const verse = (d, nth = 1) => VERSES[(dayNo(d) * 5 + nth * 7 + 1000 * VERSES.length) % VERSES.length];
 
   /* ---------- small UI helpers shared by every page ---------- */
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -356,7 +410,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, GOOD, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -569,6 +623,65 @@ const PHQ = (() => {
 
 .dover{display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:8px;border-radius:12px;font-size:12.5px;font-weight:700;color:#ffd1a1;background:rgba(255,138,138,.12);border:1px solid rgba(255,138,138,.4);cursor:pointer}
 .dover .ic{width:15px;height:15px;flex:none}
+
+/* ---------- Settings panes ---------- */
+.snav{display:flex;justify-content:center;margin:-2px 0 8px}
+.snav .seg button{display:inline-flex;align-items:center;gap:6px}.snav .seg .ic{width:14px;height:14px}
+section[data-tab="Settings"]{display:flex;flex-direction:column}
+.spane{display:none;flex:1;min-height:0}.spane.on{display:flex;flex-direction:column;animation:din .5s var(--ease) both}
+.dpick{display:flex;gap:3px}.dpick button{width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--mute);font:800 10.5px Manrope,sans-serif;cursor:pointer;padding:0;transition:all .35s var(--spring)}
+.dpick button.on{background:rgba(199,184,255,.22);border-color:#c7b8ff;color:#fff}
+.scz{display:grid;grid-template-columns:1.7fr 1fr;gap:12px;flex:1;min-height:0}
+.scz>.glass,.sbz>.glass,.slz>.glass{padding:14px;display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden}
+.cwk{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cwd{padding:10px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.035);cursor:pointer;display:flex;flex-direction:column;gap:4px;min-width:0;transition:transform .45s var(--spring),border-color .3s}
+.cwd:active{transform:scale(.96)}.cwd b{font-size:13px}.cwd span{font-size:11.5px;color:#b4bbcf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cwd .own{align-self:flex-start;font-size:9.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#7cc4ff}
+.cwd.chill{opacity:.55;cursor:default}
+.crs{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;flex:1;min-height:0;overflow:auto}
+.crs .chip{cursor:default}.crs .chip button{border:0;background:none;color:var(--mute);font-size:15px;cursor:pointer;padding:0 0 0 4px;line-height:1}
+.addrow{display:flex;gap:8px}.addrow .ni{flex:1;margin:0}
+.sbz{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px;flex:1;min-height:0}
+.sbz .wnote{flex:1}
+.ni.sm{width:150px;margin:0;padding:7px 10px;font-size:13px}
+.seg.sm button{padding:6px 10px;font-size:12px}
+.slz{display:grid;grid-template-columns:1.4fr 1fr;gap:12px;flex:1;min-height:0}
+.thm{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;flex:1;min-height:0}
+.thm button{border-radius:16px;border:2px solid transparent;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;padding:10px;color:#0b0c1c;font:800 13px Manrope,sans-serif;text-align:left;transition:transform .45s var(--spring),border-color .3s,box-shadow .3s;min-height:56px}
+.thm button.on{border-color:#fff;box-shadow:0 10px 30px -10px rgba(255,255,255,.4);transform:translateY(-2px)}
+/* ---------- Trophies ---------- */
+.tz{display:grid;grid-template-columns:1fr 1.2fr 1.15fr;grid-template-rows:1.15fr 1fr;gap:12px;flex:1;min-height:0}
+.tz>.glass{padding:14px;display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden}
+.tb{grid-column:2;grid-row:1/3}.th{grid-column:3;grid-row:1/3}
+.tq{position:relative;background:linear-gradient(150deg,rgba(243,210,122,.13),rgba(255,158,122,.05))}
+.tq h3{font-size:17px;font-weight:800;letter-spacing:-.2px;line-height:1.25}
+.tq.won{background:linear-gradient(150deg,rgba(166,239,127,.18),rgba(111,227,197,.06))}
+.bdg{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;gap:8px}
+.bd{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.03);cursor:pointer;text-align:center;padding:4px;min-height:0;transition:transform .45s var(--spring)}
+.bd:active{transform:scale(.94)}
+.bd .bi{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.05);color:var(--dim)}
+.bd .bi .ic{width:18px;height:18px}
+.bd b{font-size:10.5px;font-weight:800;color:var(--mute);line-height:1.15}
+.bd small{font-size:9.5px;color:var(--dim);font-weight:700}
+.bd.got{border-color:color-mix(in srgb,var(--k) 45%,transparent);background:color-mix(in srgb,var(--k) 10%,transparent)}
+.bd.got .bi{background:var(--k);color:#0b0c1c;box-shadow:0 0 18px -4px var(--k)}
+.bd.got b{color:#fff}
+.hm{flex:1;min-height:0;display:grid;grid-template-columns:22px repeat(12,1fr);grid-template-rows:repeat(7,1fr);gap:4px}
+.hm span{font-size:9.5px;color:var(--dim);font-weight:800;display:flex;align-items:center}
+.hm i{border-radius:5px;background:rgba(255,255,255,.05);cursor:pointer;position:relative}
+.hm i.ch{background:rgba(199,184,255,.18)}.hm i.fu{background:transparent;border:1px dashed rgba(255,255,255,.06);cursor:default}
+.hm i.td{outline:2px solid #fff;outline-offset:1px}
+.hleg{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--mute);justify-content:flex-end}
+.hleg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+/* ---------- verse, focus sound, late ---------- */
+.vs{margin:8px 0 0;padding:8px 12px;border-left:3px solid #f3d27a;border-radius:0 10px 10px 0;background:rgba(243,210,122,.08);font-size:13px;line-height:1.45;color:#f6ecd0;font-style:italic;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.vs cite{display:block;font-style:normal;font-size:11px;font-weight:800;color:#f3d27a;margin-top:3px}
+.snd{padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.late{border:1px solid var(--line);background:rgba(255,255,255,.05);color:#dfe3ee;font:800 11.5px Manrope,sans-serif;padding:4px 10px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;margin-left:8px}
+.late .ic{width:13px;height:13px}.late.on{border-color:rgba(255,184,107,.5);color:#ffd1a1;background:rgba(255,184,107,.1)}
+.lgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.fl2{display:flex;flex-direction:column;gap:5px;margin-top:10px;font-size:11.5px;font-weight:800;color:var(--mute);letter-spacing:.3px}.fl2 .ni{margin:0}
+select.ni{appearance:none;cursor:pointer}
 /* ---------- Settings ---------- */
 .stz{display:grid;grid-template-columns:300px 1fr;gap:12px;flex:1;min-height:0}
 .stl{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
@@ -619,6 +732,11 @@ const PHQ = (() => {
   .blist{grid-column:1/3}.tk{grid-template-columns:repeat(3,1fr)}.tki{padding:6px 8px;font-size:11.5px}
   .ring .rt b{font-size:19px}
   .wz{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr 1fr}.wk{grid-row:auto;grid-column:1/3}.wz>.glass{padding:10px 12px;gap:7px}.wbars{min-height:64px;max-height:80px}.wsay{font-size:12px}.moods button{max-height:34px;font-size:18px;border-radius:10px}.wnote{min-height:28px;font-size:12px}.wr .rw{padding:4px 8px;font-size:11.5px}.wr .rw .n{height:20px}.wb .cnt .lbl span{display:none}
+  .scz,.slz{grid-template-columns:1fr}.cwk{grid-template-columns:repeat(3,1fr);gap:6px}.cwd{padding:7px 8px}.cwd span{font-size:10.5px}
+  .sbz{grid-template-columns:1fr 1fr}.sbz>.glass:first-child{grid-column:1/3}.sbz .sr{font-size:12px}
+  .thm button{min-height:40px;padding:7px 9px;font-size:12px}
+  .tz{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr}.tq{grid-column:1}.tl{grid-column:2;grid-row:1}.tb{grid-column:1;grid-row:2}.th{grid-column:2;grid-row:2}.bdg{grid-template-columns:repeat(4,1fr);gap:5px}.bd .bi{width:26px;height:26px}.bd small{display:none}.tq h3{font-size:14px}
+  .snav{margin:-4px 0 6px}.snav .seg button{padding:5px 9px;font-size:11.5px}
   .stz{grid-template-columns:1fr}
   .stl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px;padding:10px 12px}
   .stl>.k,.stl .fitv{display:none}
@@ -663,10 +781,19 @@ const PHQ = (() => {
   </div>
 </section>
 
+<section data-tab="Trophies" data-desc="Today's quest, the badges you collect, and your last 12 weeks at a glance. Tap anything for details.">
+  <div class="tz">
+    <div class="glass rz tq" id="tquest"></div>
+    <div class="glass rz tl" style="--d:1" id="tlevel"></div>
+    <div class="glass rz tb" style="--d:2" id="tbadge"></div>
+    <div class="glass rz th" style="--d:3" id="theat"></div>
+  </div>
+</section>
+
 <section data-tab="Focus" data-desc="A focus timer for study and chess. 50 minutes on, 10 off. It keeps running if you switch tabs.">
   <div class="fz">
     <div class="glass fl rz" id="fl">
-      <div class="tring"><svg viewBox="0 0 200 200"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be9d6"/><stop offset="1" stop-color="#b49cff"/></linearGradient></defs>
+      <div class="tring"><svg viewBox="0 0 200 200"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--a1)"/><stop offset="1" style="stop-color:var(--a2)"/></linearGradient></defs>
         <circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="10"/>
         <circle id="tarc" class="glowc" cx="100" cy="100" r="88" fill="none" stroke="url(#tg)" stroke-width="10" stroke-linecap="round" stroke-dasharray="552.9" stroke-dashoffset="0" style="transition:stroke-dashoffset .9s var(--ease)"/></svg>
         <div class="rt"><b id="tt">50:00</b><span id="tm">Ready</span></div></div>
@@ -676,25 +803,50 @@ const PHQ = (() => {
     <div class="fr">
       <div class="glass fon rz" style="--d:1" id="fon"></div>
       <div class="glass rounds rz" style="--d:2"><div><div class="k">Rounds today</div><div class="sub" id="rdn">0 of 4 Claude rounds</div></div><div class="rd" id="rd" style="margin-left:auto"><i></i><i></i><i></i><i></i></div></div>
-      <div class="glass rules rz" style="--d:3">
+      <div class="glass snd rz" style="--d:3"><div class="k">Background sound</div><div class="seg sm" id="fsnd"><span class="sp"></span><button data-v="off" class="on">Off</button><button data-v="rain">Rain</button><button data-v="ocean">Ocean</button><button data-v="deep">Deep focus</button></div></div>
+      <div class="glass rules rz" style="--d:4">
         <div>__I_bell__Phone in another room</div><div>__I_target__One task per round</div><div>__I_cup__Stand up on every break</div><div>__I_check__Write 3 notes at the end</div>
       </div>
     </div>
   </div>
 </section>
 
-<section data-tab="Settings" data-desc="Change your day here: wake and bed time, break length, and each block's length and order. It saves on this device.">
-  <div class="stz">
+<section data-tab="Settings" data-desc="Make it yours: your day, your chess, your buddy and the look. Everything saves on this device.">
+  <div class="snav"><div class="seg" id="snav"><span class="sp"></span><button data-p="day" class="on">__I_clock__ Day</button><button data-p="chess">__I_knight__ Chess</button><button data-p="buddy">__I_spark__ Buddy</button><button data-p="look">__I_sun__ Look &amp; data</button></div></div>
+  <div class="spane on" data-p="day"><div class="stz">
     <div class="glass stl rz">
       <div class="k">Your day</div>
       <div class="sr"><span>Wake up</span><span class="stp" data-f="wake"></span></div>
       <div class="sr"><span>Lights out</span><span class="stp" data-f="bed"></span></div>
       <div class="sr"><span>Break after each study block</span><span class="stp" data-f="brk"></span></div>
+      <div class="sr"><span>Chill days</span><span class="dpick" id="dpick"></span></div>
       <div class="fitv" id="fitv"></div>
       <div class="sbtn"><button class="btn ghost" id="sadd">__I_target__ Add a block</button><button class="btn ghost" id="sshare">__I_out__ Move to iPad</button><button class="btn ghost" id="sreset">__I_reset__ Reset</button></div>
     </div>
     <div class="glass sbl rz" style="--d:1"><div class="sbh"><div class="k">Blocks, in order</div><span class="mute" style="font-size:11.5px">Tap a name to rename · arrows move it</span><span class="chip" id="fitmini"></span></div><div class="sgrid" id="sgrid"></div></div>
   </div>
+  </div>
+  <div class="spane" data-p="chess"><div class="scz">
+    <div class="glass rz scw"><div class="sbh"><div class="k">Your chess week</div><span class="mute" style="font-size:11.5px">Tap a day to set its course, puzzles and games</span></div><div class="cwk" id="cwk"></div></div>
+    <div class="glass rz scc" style="--d:1"><div class="k">My Chessable courses</div><div class="sub" style="font-size:12px">These are the choices for each day. Tap × to remove.</div><div class="crs" id="crs"></div><div class="addrow"><input class="ni" id="crin" maxlength="40" placeholder="Add a course name"><button class="btn" id="cradd">__I_check__ Add</button></div></div>
+  </div></div>
+  <div class="spane" data-p="buddy"><div class="sbz">
+    <div class="glass rz sbx">
+      <div class="k">Your buddy</div>
+      <div class="sr"><span>Name</span><input class="ni sm" id="bname" maxlength="16"></div>
+      <div class="sr"><span>Style</span><div class="seg sm" id="btone"><span class="sp"></span><button data-v="kind">Kind</button><button data-v="coach">Coach</button><button data-v="hype">Hype</button></div></div>
+      <div class="sr"><span>Nudge if not started after</span><div class="seg sm" id="bnudge"><span class="sp"></span><button data-v="0">Off</button><button data-v="5">5 m</button><button data-v="10">10 m</button><button data-v="15">15 m</button></div></div>
+      <div class="sr"><span>A good day is</span><span class="stp" id="bgoal"></span></div>
+      <div class="sr"><span>Sounds</span><div class="seg sm" id="bsound"><span class="sp"></span><button data-v="1">On</button><button data-v="0">Off</button></div></div>
+    </div>
+    <div class="glass rz sbx" style="--d:1"><div class="k">Skip reasons</div><div class="sub" style="font-size:12px">One per line. "Other" is always there.</div><textarea class="wnote" id="breas" rows="5"></textarea></div>
+    <div class="glass rz sbx" style="--d:2"><div class="k">Play time ideas</div><div class="sub" style="font-size:12px">One per line. "Surprise me" picks from these.</div><textarea class="wnote" id="bidea" rows="5"></textarea></div>
+  </div></div>
+  <div class="spane" data-p="look"><div class="slz">
+    <div class="glass rz sbx"><div class="k">Colour theme</div><div class="thm" id="thm"></div></div>
+    <div class="glass rz sbx" style="--d:1"><div class="k">Your data</div><div class="sub" style="font-size:12px">Everything saves on this device only. Use the code to copy it to your iPad or a new phone.</div>
+      <div class="sbtn" style="flex-direction:column;align-items:stretch"><button class="btn ghost" id="sshare2">__I_out__ Move to iPad (copy everything)</button><button class="btn ghost" id="sclr">__I_x__ Clear all check-ins</button><button class="btn ghost" id="sreset2">__I_reset__ Reset the whole plan</button></div></div>
+  </div></div>
 </section>
 
 <script>
@@ -703,7 +855,7 @@ const { $, $$, icon, CAT, now, day, chess, hhmm, toMin, dur, durShort, clock, sh
 /* ---------- check-ins: Start -> Done, or Skip with a reason ---------- */
 const ST = x => stateOf(clock(), x.id);
 const isDone = x => ST(x) === "done";
-const REASONS = ["Tired", "Busy", "Moved it", "Not feeling well", "Forgot", "Other"];
+const reasons = () => [...(settings().reasons || ["Tired", "Busy", "Moved it"]), "Other"];
 const stLabel = x => { const g = logOn(clock())[x.id] || {}; return g.s === "done" ? "Done" + (g.at ? " at " + g.at : "") : g.s === "skipped" ? "Skipped" + (g.r ? " · " + g.r.toLowerCase() : "") : g.s === "started" ? "Started at " + g.started : ""; };
 const stIcon = s => s === "done" ? "check" : s === "skipped" ? "x" : s === "started" ? "play" : "check";
 /* the buttons for a block, by its state */
@@ -714,19 +866,19 @@ function ciButtons(x, big) {
   return `<span class="cist ${s}">${icon(stIcon(s))} ${esc(stLabel(x))}</span>` + B("undo", "undo", "Undo", "ghost");
 }
 function wireCI(root, x, after) { root.querySelectorAll("[data-ci]").forEach(b => b.onclick = e => { e.stopPropagation(); act(x, b.dataset.ci, e.clientX, e.clientY, after); }); }
-function blockSheet(x) { const h = PHQ.blockSheet(x); if (!tickable(x) || (N && N.sleep) || (N && N.L.rest)) return h; return h + `<div class="ci-box"><div class="k">Check in</div><div class="ci-row">${ciButtons(x)}</div></div>`; }
+function blockSheet(x) { let h = PHQ.blockSheet(x); if (x.cat === "bible") { const v = PHQ.verse(clock(), parseInt(x.tag) || 1); h += `<blockquote class="vs" style="-webkit-line-clamp:unset">“${esc(v[0])}”<cite>${esc(v[1])} · KJV</cite></blockquote>`; } if (!tickable(x) || (N && N.sleep) || (N && N.L.rest)) return h; return h + `<div class="ci-box"><div class="k">Check in</div><div class="ci-row">${ciButtons(x)}</div></div>`; }
 const _sheet = sheet;
 const closeSheet = () => { const v = $(".veil"); if (v) v.classList.remove("on"); };
 function openBlock(x, c) { _sheet(blockSheet(x), c); const v = $(".veil"); if (v) wireCI(v, x, closeSheet); }
 /* quick check-in sheet: tap a tick box anywhere */
 function checkin(x) { const c = CAT[x.cat]; _sheet(`<div class="sh-top"><span class="sh-ic" style="--k:${c.c}">${icon(c.i)}</span><div><div class="sh-k">${hhmm(x.s)} – ${hhmm(x.e)}</div><h3>${esc(x.title)}${x.tag ? " · " + esc(x.tag) : ""}</h3></div></div><div class="ci-box"><div class="k">Check in</div><div class="ci-row">${ciButtons(x)}</div></div>`, c.c); wireCI($(".veil"), x, closeSheet); }
-function skipSheet(x, after) { const c = CAT[x.cat]; _sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#ffb86b">${icon("skip")}</span><div><div class="sh-k">Skip ${esc(x.title)}?</div><h3>No stress. Why?</h3></div></div><p class="sub" style="margin:10px 0 12px">Be honest: it helps your buddy spot patterns. Skips don't count as done.</p><div class="ci-row">${REASONS.map(r => `<button class="btn ghost" data-r="${r}">${esc(r)}</button>`).join("")}</div>`, "#ffb86b");
+function skipSheet(x, after) { const c = CAT[x.cat]; _sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#ffb86b">${icon("skip")}</span><div><div class="sh-k">Skip ${esc(x.title)}?</div><h3>No stress. Why?</h3></div></div><p class="sub" style="margin:10px 0 12px">Be honest: it helps your buddy spot patterns. Skips don't count as done.</p><div class="ci-row">${reasons().map(r => `<button class="btn ghost" data-r="${r}">${esc(r)}</button>`).join("")}</div>`, "#ffb86b");
   $$(".veil [data-r]").forEach(b => b.onclick = e => { if (b.dataset.r === "Other" && !$("#rother")) { b.insertAdjacentHTML("afterend", `<input class="wnote" id="rother" placeholder="Type the reason, then tap Other again" style="min-height:36px;flex-basis:100%">`); $("#rother").focus(); return; } const rs = b.dataset.r === "Other" ? ($("#rother").value.trim() || "Other") : b.dataset.r; setState(clock(), x.id, "skipped", rs); closeSheet(); const sc = score(clock()); say(pick(b.dataset.r === "Moved it" ? MSG.moved : MSG.skip), "meh"); refreshAll(); }); }
 function act(x, a, cx, cy, after) {
   if (a === "skip") { skipSheet(x); return; }
   if (a === "undo") { setState(clock(), x.id, ""); say("Undone. Tap again when you're ready.", ""); }
-  if (a === "start") { setState(clock(), x.id, "started"); say(pick(MSG.start).replace("{b}", x.title), "joy"); burst(cx || innerWidth / 2, cy || innerHeight / 2); }
-  if (a === "done") { setState(clock(), x.id, "done"); const sc = score(clock()); burst(cx || innerWidth / 2, cy || innerHeight / 2, sc.done === sc.total); say(sc.done === sc.total ? pick(MSG.full) : pick(MSG.tick), sc.done === sc.total ? "wow" : "joy"); }
+  if (a === "start") { setState(clock(), x.id, "started"); say(pick(M("start")).replace("{b}", x.title), "joy"); burst(cx || innerWidth / 2, cy || innerHeight / 2); }
+  if (a === "done") { setState(clock(), x.id, "done"); const sc = score(clock()); burst(cx || innerWidth / 2, cy || innerHeight / 2, sc.done === sc.total); say(sc.done === sc.total ? pick(M("full")) : pick(M("tick")), sc.done === sc.total ? "wow" : "joy"); }
   if (after) after(); refreshAll();
 }
 function doTick(x) { checkin(x); }
@@ -741,13 +893,14 @@ function drawNow() {
   const R = 52, L = 2 * Math.PI * R, frac = Math.min(1, Math.max(0, N.frac));
   const leftTxt = N.left >= 60 ? durShort(N.left) : Math.ceil(N.left) + "m";
   card.innerHTML = `<div class="nhead"><span class="live"><span class="dot"></span>${N.sleep ? "Rest now" : "Right now"} · ${esc(c.n)}</span><span class="chip" style="--k:${c.c}">${icon("clock")} ${hhmm(x.s)} – ${hhmm(x.e)}</span></div>
-    <div class="nbody"><div class="ntxt">${tickable(x) && !N.sleep && !ST(x) && N.m - x.s >= 10 ? `<div class="nudge">${icon("bell")} ${Math.round(N.m - x.s)} min in. Did you start? Tap I started.</div>` : ""}<h2>${esc(x.title)}</h2><div class="ns">${esc(x.sub)}</div><ul>${x.what.slice(0, 3).map(w => `<li>${icon("check")}<span>${esc(w)}</span></li>`).join("")}</ul></div>
+    <div class="nbody"><div class="ntxt">${tickable(x) && !N.sleep && !ST(x) && settings().nudge && N.m - x.s >= settings().nudge ? `<div class="nudge">${icon("bell")} ${Math.round(N.m - x.s)} min in. Did you start? Tap I started.</div>` : ""}<h2>${esc(x.title)}</h2><div class="ns">${esc(x.sub)}</div>${x.cat === "bible" && !N.sleep ? (() => { const v = PHQ.verse(clock(), parseInt(x.tag) || 1); return `<blockquote class="vs">“${esc(v[0])}”<cite>${esc(v[1])} · KJV</cite></blockquote>`; })() : `<ul>${x.what.slice(0, 3).map(w => `<li>${icon("check")}<span>${esc(w)}</span></li>`).join("")}</ul>`}</div>
     <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/><circle class="arc" cx="60" cy="60" r="${R}" fill="none" stroke="${c.c}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.6s var(--ease);filter:drop-shadow(0 0 6px ${c.c})"/></svg><div class="rt"><b>${leftTxt}</b><span>left</span></div></div></div>
-    <div class="nfoot">${tickable(x) && !N.sleep && !N.L.rest ? `<span class="ci-row" id="nowci">${ciButtons(x)}</span>` : ""}${N.sleep || !tickable(x) || ST(x) === "done" || ST(x) === "skipped" ? "" : `<button class="btn ghost" id="gofocus">${icon("clock")} Timer</button>`}<button class="btn ghost" id="godet">${icon("info")} Steps${x.links.length ? " + links" : ""}</button><span class="mute">${N.sleep ? "Wake at " + N.L.S.wake : N.L.rest ? "No tracking today" : score(clock()).done + " of " + score(clock()).total + " done today"}</span></div>`;
+    <div class="nfoot">${tickable(x) && !N.sleep && !N.L.rest ? `<span class="ci-row" id="nowci">${ciButtons(x)}</span>` : ""}${N.sleep || !tickable(x) || ST(x) === "done" || ST(x) === "skipped" ? "" : `<button class="btn ghost" id="gofocus">${icon("clock")} Timer</button>`}${x.cat === "free" && !N.sleep ? `<button class="btn" id="gosur">${icon("spark")} Surprise me</button>` : ""}<button class="btn ghost" id="godet">${icon("info")} Steps${x.links.length ? " + links" : ""}</button><span class="mute">${N.sleep ? "Wake at " + N.L.S.wake : N.L.rest ? "No tracking today" : score(clock()).done + " of " + score(clock()).total + " done today"}</span></div>`;
   PHQ.later(() => { const a = card.querySelector(".arc"); if (a) a.style.strokeDashoffset = L * (1 - frac); });
   $("#godet").onclick = () => openBlock(x, c.c);
   const nc = $("#nowci"); if (nc) wireCI(nc, x);
-  const gf = $("#gofocus"); if (gf) gf.onclick = () => { window.PHQgo(4); };
+  const gs = $("#gosur"); if (gs) gs.onclick = e => surprise(e);
+  const gf = $("#gofocus"); if (gf) gf.onclick = () => { window.PHQgo(5); };
   const nxt = (el, b, lbl) => { if (!b) { el.innerHTML = ""; return; } const cc = C(b), inMin = (b.s - N.m + (N.sleep && N.m > b.s ? 1440 : 0));
     el.style.setProperty("--k", cc.c); el.innerHTML = `<span class="ibox" style="--k:${cc.c}">${icon(cc.i)}</span><div><div class="k">${lbl}</div><b>${esc(b.title)}</b><div class="sub">${esc(b.sub)}</div></div><div class="when"><b>${inMin > 0 ? "in " + durShort(inMin) : "now"}</b><br>at ${hhmm(b.s)}</div>`;
     el.onclick = () => openBlock(b, cc.c); };
@@ -767,10 +920,11 @@ function drawNow() {
   const cs = $("#chs"); if (cs) cs.onclick = () => { const y = DL.find(z => z.cat === "chess"); if (y) openBlock(y, CAT.chess.c); };
   // strip
   const L2 = N.L, W0 = L2.wake, span = L2.bed - L2.wake;
-  $("#strip").innerHTML = `<div class="top"><b>Your day</b><span class="mute" style="font-size:12px">${L2.filter(y => !["rest", "free", "meal"].includes(y.cat)).length} activities · ${L2.filter(y => y.cat === "rest").length} breaks · lights out ${L2.S.bed}</span></div>
+  $("#strip").innerHTML = `<div class="top"><b>Your day</b><span class="mute" style="font-size:12px">${L2.filter(y => !["rest", "free", "meal"].includes(y.cat)).length} activities · ${L2.filter(y => y.cat === "rest").length} breaks · lights out ${L2.S.bed}${N.L.rest || N.sleep ? "" : `<button class="late ${N.L.late ? "on" : ""}" id="golate">${icon("clock")} ${N.L.late ? "Pushed +" + N.L.late.by + " min" : "Running late?"}</button>`}</span></div>
     <div class="trk">${L2.map((y, i) => `<div class="seg2 ${y.e <= N.m && !N.sleep ? "past" : ""} ${i === N.i ? "cur" : ""}" data-i="${i}" style="--w:${y.e - y.s};--k:${C(y).c};--i:${i}" title="${hhmm(y.s)} ${esc(y.title)}"></div>`).join("")}
     ${N.sleep ? "" : `<div class="nowm" style="left:${(N.m - W0) / span * 100}%"></div>`}</div>
     <div class="hrs">${[6, 9, 12, 15, 18, 21].filter(h => h * 60 >= W0 && h * 60 < L2.bed).map(h => `<span style="left:${(h * 60 - W0) / span * 100}%">${String(h).padStart(2, "0")}:00</span>`).join("")}</div>`;
+  const gl = $("#golate"); if (gl) gl.onclick = () => lateSheet();
   $$("#strip .seg2").forEach(s => s.onclick = () => { const y = L2[+s.dataset.i]; openBlock(y, C(y).c); });
 }
 
@@ -779,7 +933,7 @@ function drawDay() {
   const n = now(clock()), L = n.L, half = Math.ceil(L.length / 2);
   const D = doneOn(clock()), G = logOn(clock());
   const ow = $("#dover"); if (ow) ow.outerHTML = "";
-  if (L.over) $("#dcols").insertAdjacentHTML("beforebegin", `<div id="dover" class="dover" onclick="PHQgo(5)">${icon("warn")} This day runs ${dur(L.over)} past lights out (${L.S.bed}). Tap to fix it in Settings.</div>`);
+  if (L.over) $("#dcols").insertAdjacentHTML("beforebegin", `<div id="dover" class="dover" onclick="PHQgo(6)">${icon("warn")} This day runs ${dur(L.over)} past lights out (${L.S.bed}). Tap to fix it in Settings.</div>`);
   const row = (y, i) => { const c = C(y), past = !n.sleep && y.e <= n.m, cur = i === n.i; return `<div class="di ${past ? "past" : ""} ${tickable(y) && !(G[y.id]) ? "undone" : ""} ${D.includes(y.id) ? "ticked" : ""} ${(G[y.id] || {}).s === "skipped" ? "skipd" : ""} ${cur ? "cur" : ""} ${y.cat === "rest" && !cur ? "brk" : ""}" data-i="${i}" style="--k:${c.c}"><span class="tm">${hhmm(y.s)}</span><span class="ib">${icon(c.i)}</span><span class="tx"><b>${y.cat === "rest" && !cur ? esc(y.title + " · " + durShort(y.e - y.s)) : esc(y.title)}</b><span>${esc(y.sub)}</span></span><span class="du">${durShort(y.e - y.s)}</span>${tickable(y) ? `<span class="tick ${(G[y.id] || {}).s || ""}" data-t="${i}" role="button" aria-label="Check in: ${esc(y.title)}">${icon(stIcon((G[y.id] || {}).s))}</span>` : ""}</div>`; };
   const col = (lbl, arr, off) => `<div class="glass dcol rz" style="--d:${off ? 1 : 0}"><div class="k">${lbl}</div><div class="dl">${arr.map((y, j) => row(y, j + off)).join("")}</div></div>`;
   $("#dcols").innerHTML = col("Morning", L.slice(0, half), 0) + col("Afternoon + evening", L.slice(half), half);
@@ -843,29 +997,29 @@ function mood() {
   const n = now(clock()), sc = score(clock()), past = sc.T ? sc.T.filter(x => x.e <= n.m && !(sc.G || {})[x.id]) : [];
   const nx = n.L.slice(Math.max(0, n.i)).find(y => tickable(y) && !(sc.D || []).includes(y.id));
   const o = { done: sc.done, total: sc.total, left: sc.total - sc.done, miss: past.length, next: nx ? nx.title : "rest", nextAt: n.next ? hhmm(n.next.s) : "" };
-  if (n.L.rest) return ["chill", "#c7b8ff", fill(pick(MSG.chill), o)];
-  if (n.sleep) { const t = n.NL && n.NL.find(tickable); o.next = t ? t.title.toLowerCase() : "a fresh start"; return ["sleepy", "#8a8ff0", fill(pick(MSG.night), o)]; }
-  if (sc.total && sc.done === sc.total) return ["wow", "#a6ef7f", pick(MSG.full)];
-  if (n.cur.cat === "free") return ["", "#c7b8ff", fill(pick(MSG.play), o)];
+  if (n.L.rest) return ["chill", "#c7b8ff", fill(pick(M("chill")), o)];
+  if (n.sleep) { const t = n.NL && n.NL.find(tickable); o.next = t ? t.title.toLowerCase() : "a fresh start"; return ["sleepy", "#8a8ff0", fill(pick(M("night")), o)]; }
+  if (sc.total && sc.done === sc.total) return ["wow", "#a6ef7f", pick(M("full"))];
+  if (n.cur.cat === "free") return ["", "#c7b8ff", fill(pick(M("play")), o)];
   const cb = n.cur, cs = (sc.G || {})[cb.id];
-  if (tickable(cb) && !cs && n.m - cb.s >= 10) return ["meh", "#ffb86b", fill(pick(MSG.notstarted), { cur: cb.title, ago: Math.round(n.m - cb.s) })];
-  if (tickable(cb) && cs && cs.s === "started") return ["", "#7cc4ff", fill(pick(MSG.going), { cur: cb.title })];
-  if (past.length >= 2) return ["meh", "#ffb86b", fill(pick(MSG.behind), o)];
-  if (sc.done === 0 && n.m < n.L.wake + 120) return ["", "#8be9d6", fill(pick(MSG.morning), o)];
-  return ["", "#8be9d6", fill(pick(MSG.track), o)];
+  if (tickable(cb) && !cs && settings().nudge && n.m - cb.s >= settings().nudge) return ["meh", "#ffb86b", fill(pick(M("notstarted")), { cur: cb.title, ago: Math.round(n.m - cb.s) })];
+  if (tickable(cb) && cs && cs.s === "started") return ["", "#7cc4ff", fill(pick(M("going")), { cur: cb.title })];
+  if (past.length >= 2) return ["meh", "#ffb86b", fill(pick(M("behind")), o)];
+  if (sc.done === 0 && n.m < n.L.wake + 120) return ["", "#8be9d6", fill(pick(M("morning")), o)];
+  return ["", "#8be9d6", fill(pick(M("track")), o)];
 }
 function drawBuddy() {
   let [md, col, txt] = mood(); const st = stats(), sc = st.today;
   if (LAST && Date.now() - LAST.t < 9000) { txt = LAST.txt; md = LAST.mood || md; }
   $("#bud").style.setProperty("--m", col);
-  $("#bud").innerHTML = `<div class="k">Your buddy</div><div class="orb ${md}" id="orb"><div class="eyes"><i></i><i></i></div><div class="mouth"></div></div><div class="bubble" id="bubble">${esc(txt)}</div>
+  $("#bud").innerHTML = `<div class="k">${esc(BUD().name)} · your buddy</div><div class="orb ${md}" id="orb"><div class="eyes"><i></i><i></i></div><div class="mouth"></div></div><div class="bubble" id="bubble">${esc(txt)}</div>
     <div class="acts">${sc.rest ? "" : `<button class="btn" id="bnext">${icon("check")} Check in now</button>`}<button class="btn ghost" id="bcheer">${icon("spark")} Hype me up</button></div>`;
   $("#orb").onclick = () => { $("#orb").classList.add("pop"); setTimeout(() => $("#orb").classList.remove("pop"), 700); };
   $("#bcheer").onclick = e => { const H = ["You said you'd do it. Now do it. You've got this.", "Every block you finish is a vote for who you want to be.", "Small wins every day beat big plans. Go get the next one.", "Future you is already proud. Don't let him down.", "Champions do the boring stuff on the days they don't feel like it."]; say(pick(H), "joy"); burst(e.clientX, e.clientY); };
   const bn = $("#bnext"); if (bn) bn.onclick = () => { const n2 = now(clock()), G2 = logOn(clock()), T2 = score(clock()).T || [], cur = T2.find(y => y.s <= n2.m && n2.m < y.e && !(G2[y.id] && G2[y.id].s !== "started")) || T2.find(y => G2[y.id] && G2[y.id].s === "started") || T2.find(y => !G2[y.id]); if (cur) checkin(cur); else say("All checked in already. Legend.", "wow"); }; if (0) bn.onclick = () => $("#blist .tki:not(.on)") ? $("#blist .tki:not(.on)").animate([{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }], { duration: 500, easing: "cubic-bezier(.34,1.56,.64,1)" }) : say("All done already. Legend.", "wow");
   // today ring
   const R = 40, L = 2 * Math.PI * R, fr = sc.rest ? 0 : sc.frac;
-  $("#bring").innerHTML = `<div class="rg"><svg viewBox="0 0 96 96"><defs><linearGradient id="rgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be9d6"/><stop offset="1" stop-color="#b49cff"/></linearGradient></defs><circle cx="48" cy="48" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/><circle class="ra" cx="48" cy="48" r="${R}" fill="none" stroke="url(#rgg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.4s var(--ease)"/></svg><div><b>${sc.rest ? "—" : sc.done + "/" + sc.total}</b><span>DONE</span></div></div>
+  $("#bring").innerHTML = `<div class="rg"><svg viewBox="0 0 96 96"><defs><linearGradient id="rgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--a1)"/><stop offset="1" style="stop-color:var(--a2)"/></linearGradient></defs><circle cx="48" cy="48" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/><circle class="ra" cx="48" cy="48" r="${R}" fill="none" stroke="url(#rgg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.4s var(--ease)"/></svg><div><b>${sc.rest ? "—" : sc.done + "/" + sc.total}</b><span>DONE</span></div></div>
     <div><div class="k">Today</div><div class="h3">${sc.rest ? "Chill day" : Math.round(fr * 100) + "% done"}</div><div class="sub">${sc.rest ? "No tracking on Sundays." : fr >= PHQ.GOOD ? "Streak day locked in." : "Tick " + Math.max(0, Math.ceil(PHQ.GOOD * sc.total) - sc.done) + " more to keep the streak."}</div></div>`;
   PHQ.later(() => { const a = $("#bring .ra"); if (a) a.style.strokeDashoffset = fr ? L * (1 - fr) : L; if (!fr) a.style.opacity = 0; });
   $("#bfire").innerHTML = `<div class="flame ${st.streak ? "" : "cold"}">${icon("flame")}</div><div style="min-width:0;flex:1"><div class="n">${st.streak}</div><div class="sub">day streak · best ${st.best}</div>
@@ -920,12 +1074,145 @@ function drawWins() {
     sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#f3d27a">${icon(open ? "gift" : "trophy")}</span><div><div class="sh-k">${r.n}-day streak</div><h3>${open ? "Unlocked! Go enjoy it." : (r.n - st.streak) + " more good days to unlock"}</h3></div></div><p class="sub" style="margin:10px 0 8px">Your reward (change it to anything you like):</p><input class="wnote" id="rwin" value="${esc(r.t)}" style="min-height:38px"><div class="sh-links"><button class="btn" id="rwsave">${icon("check")} Save</button></div>`, "#f3d27a");
     $("#rwsave").onclick = () => { const X2 = PHQ.extra(); X2.rewards[i].t = $("#rwin").value.trim() || r.t; PHQ.saveExtra(X2); $(".veil").classList.remove("on"); drawWins(); }; });
 }
-function refreshAll() { drawNow(); drawDay(); drawBuddy(); drawWins(); }
+
+/* =================== v3: make it yours + more fun =================== */
+const BUD = () => settings().buddy || { name: "Sunny", tone: "kind" };
+const MSGT = {
+  coach: { tick: ["Good. Next one.", "That's one. Keep moving.", "Done. Don't celebrate yet: next block."], start: ["Go. Phone away.", "Started. Finish it properly."], skip: ["Skipped. Own it and win the next one."], moved: ["Moved it. Make sure it really happens today."],
+    notstarted: ["{cur} started {ago} min ago. Get going. Tap I started.", "Clock is running on {cur}. Start now."], going: ["Stay on {cur}. No phone."], behind: ["{miss} blocks with no check-in. Be honest: tap them.", "You're behind. Win the next one: {next}."], full: ["Full day. That's the standard. Repeat tomorrow."], track: ["{done} of {total}. Keep the pace. Next: {next}."] },
+  hype: { tick: ["LET'S GOOO! 🔥 Another one!", "WHAT A MACHINE! 💪", "Unstoppable! Keep stacking wins! 🚀"], start: ["LOCKED IN! 🔒🔥", "Here we go! Beast mode on! 💪"], skip: ["All good, legends rest too. Next one we SMASH! 💥"], moved: ["Moved it! Later we go crazy! ⚡"],
+    notstarted: ["{cur} is waiting for you, champ! Tap I started! ⚡", "Come on! {cur} time! Let's GO! 🔥"], going: ["You're COOKING on {cur}! 🔥"], behind: ["Comeback time! 💪 {miss} to check in. Next up: {next}!"], full: ["PERFECT DAY!!! 🏆🔥 You're a LEGEND!"], track: ["{done} down, {left} to go! Let's GO! 🚀"] },
+};
+const M = k => ((MSGT[BUD().tone] || {})[k]) || MSG[k];
+
+/* ---- surprise me (play time) ---- */
+function surprise(e) { const I = settings().ideas || []; if (!I.length) return; const idea = I[Math.floor(Math.random() * I.length)];
+  burst(e ? e.clientX : innerWidth / 2, e ? e.clientY : innerHeight / 2);
+  sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#c7b8ff">${icon("game")}</span><div><div class="sh-k">${esc(BUD().name)} says try this</div><h3>${esc(idea)}</h3></div></div><p class="sub" style="margin-top:10px">Not feeling it? Spin again. Change the ideas in Settings → Buddy.</p><div class="sh-links"><button class="btn" id="spin">${icon("spark")} Spin again</button></div>`, "#c7b8ff");
+  $("#spin").onclick = ev => surprise(ev); }
+
+/* ---- running late: push the rest of today ---- */
+function lateSheet() { const n = now(clock()), sh = PHQ.shiftOn(clock()); const from = n.cur && n.cur.cat === "rest" && n.next ? n.next.s : n.cur.s;
+  sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#ffb86b">${icon("clock")}</span><div><div class="sh-k">Running late?</div><h3>Push the rest of today later</h3></div></div><p class="sub" style="margin-top:8px">Everything from ${esc(n.cur.title)} on moves later. Your evening play time gets shorter, nothing else is lost.</p>
+    <div class="lgrid">${[15, 30, 45, 60].map(m => `<button class="btn ${sh && sh.by === m ? "" : "ghost"}" data-m="${m}">+${m} min</button>`).join("")}</div>${sh ? `<div class="sh-links"><button class="btn ghost" id="lreset">${icon("reset")} Back to the normal plan</button></div>` : ""}`, "#ffb86b");
+  $$(".veil [data-m]").forEach(b => b.onclick = () => { PHQ.setShift(clock(), sh ? sh.from : from, +b.dataset.m); closeSheet(); say("Moved. No stress, just start the next block when it comes.", "joy"); refreshAll(); });
+  const lr = $("#lreset"); if (lr) lr.onclick = () => { PHQ.setShift(clock(), 0, 0); closeSheet(); refreshAll(); }; }
+
+/* ---- badges + quests (from your real history) ---- */
+function history() { const A = JSON.parse(localStorage.getItem("phq-done-v1") || "{}"), X = PHQ.extra(), H = { cat: {}, full: 0, early: 0, any: 0, water8: 0, notes: 0, skipsR: 0 };
+  Object.keys(A).forEach(k => { const [y, m, dd] = k.split("-").map(Number), d = new Date(y, m - 1, dd), sc = score(d); if (sc.rest || !sc.T) return;
+    sc.T.forEach(x => { const g = (sc.G || {})[x.id]; if (!g) return; if (g.s === "done") { H.any++; H.cat[x.cat] = (H.cat[x.cat] || 0) + 1; } if (g.s === "skipped" && g.r) H.skipsR++; if (g.started && toMin(g.started) <= x.s + 10) H.early++; });
+    if (sc.total && sc.done === sc.total) H.full++; });
+  Object.values(X.days || {}).forEach(v => { if ((v.water || 0) >= 8) H.water8++; if (v.note) H.notes++; });
+  return H; }
+const BADGES = [
+  ["First step", "spark", "#8be9d6", "Check in your first block.", H => [H.any, 1]],
+  ["Perfect day", "trophy", "#f3d27a", "Finish every block in one day.", H => [H.full, 1]],
+  ["On fire", "flame", "#ff9e7a", "Reach a 3-day streak.", (H, S) => [S.best, 3]],
+  ["One week", "flame", "#ffb86b", "Reach a 7-day streak.", (H, S) => [S.best, 7]],
+  ["Unstoppable", "flame", "#ff7eb3", "Reach a 30-day streak.", (H, S) => [S.best, 30]],
+  ["Early bird", "sun", "#f3d27a", "Start 10 blocks on time (within 10 min).", H => [H.early, 10]],
+  ["Word keeper", "book", "#f3d27a", "Finish 50 Bible readings.", H => [H.cat.bible || 0, 50]],
+  ["AI builder", "spark", "#ff9e7a", "Finish 25 Claude sessions.", H => [H.cat.claude || 0, 25]],
+  ["Poppy pro", "spark", "#f58fd4", "Finish 15 Poppy sessions.", H => [H.cat.poppy || 0, 15]],
+  ["Chess grinder", "knight", "#7cc4ff", "Finish 30 chess hours.", H => [H.cat.chess || 0, 30]],
+  ["Iron", "dumbbell", "#a6ef7f", "Finish 20 gym sessions.", H => [H.cat.gym || 0, 20]],
+  ["Hydrated", "drop", "#7cc4ff", "Drink 8 glasses on 5 days.", H => [H.water8, 5]],
+];
+const QUESTS = [
+  ["Early start", "Tap I started on your first block within 10 min of its time.", (sc, d) => { const f = (sc.T || [])[0], g = f && (sc.G || {})[f.id]; return [g && g.started && toMin(g.started) <= f.s + 10 ? 1 : 0, 1]; }],
+  ["Double Claude", "Finish both Claude sessions today.", sc => { const c = (sc.T || []).filter(x => x.cat === "claude"); return [c.filter(x => (sc.G || {})[x.id] && sc.G[x.id].s === "done").length, c.length || 1]; }],
+  ["Morning machine", "Finish 3 blocks before 12:00.", sc => [Object.values(sc.G || {}).filter(g => g.s === "done" && g.at && toMin(g.at) < 720).length, 3]],
+  ["Hydrate", "Drink 8 glasses of water.", (sc, d) => [Math.min(8, dayExtra(d).water || 0), 8]],
+  ["Clean sheet", "Check in on every block with zero skips.", sc => [sc.skipped ? 0 : sc.done, sc.total || 1]],
+  ["Word every reading", "Finish all your Bible readings today.", sc => { const c = (sc.T || []).filter(x => x.cat === "bible"); return [c.filter(x => (sc.G || {})[x.id] && sc.G[x.id].s === "done").length, c.length || 1]; }],
+  ["Reflect", "Pick a mood and write tonight's note (Wins tab).", (sc, d) => { const X = dayExtra(d); return [(X.mood != null ? 1 : 0) + (X.note ? 1 : 0), 2]; }],
+];
+function drawTrophies() {
+  const n0 = clock(), sc = score(n0), st = stats(), H = history();
+  // quest
+  const qel = $("#tquest");
+  if (sc.rest) { qel.className = "glass rz tq"; qel.innerHTML = `<div class="k">Today's quest</div><h3>Chill day. No quest.</h3><div class="sub">A new quest waits on Monday.</div>`; }
+  else { const q = QUESTS[(PHQ.dayNo(n0) + 700) % QUESTS.length], [a, b] = q[2](sc, n0), won = a >= b, k = PHQ.dkey(n0);
+    qel.className = "glass rz tq" + (won ? " won" : "");
+    qel.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k" style="color:${won ? "#a6ef7f" : "#f3d27a"}">Today's quest</div><span class="chip" style="--k:${won ? "#a6ef7f" : "#f3d27a"}">${icon(won ? "check" : "target")} ${won ? "Done · +50 XP" : "+50 XP"}</span></div><h3>${esc(q[0])}</h3><div class="sub">${esc(q[1])}</div><div class="bar-t" style="margin-top:auto"><i data-w="${Math.round(Math.min(1, a / b) * 100)}" style="background:${won ? "#a6ef7f" : "#f3d27a"}"></i></div><div class="mute" style="font-size:11.5px">${Math.min(a, b)} of ${b}</div>`;
+    const X = dayExtra(n0); if (won && !X.quest) { setDayExtra(n0, { quest: 1 }); PHQ.later(() => burst(innerWidth / 2, innerHeight / 3, true)); } }
+  // level
+  $("#tlevel").innerHTML = `<div class="k">Level</div><div style="display:flex;align-items:baseline;gap:10px"><b style="font-size:38px;letter-spacing:-1px;line-height:1">${st.lvl}</b><span class="h3" style="font-size:16px">${esc(st.title)}</span></div><div class="bar-t"><i data-w="${Math.round(st.lvlFrac * 100)}"></i></div><div class="mute" style="font-size:11.5px">${st.toNext} XP to level ${st.lvl + 1} · ${st.xp} XP total · best streak ${st.best}</div>`;
+  // badges
+  const got = BADGES.map(b => { const [a, need] = b[4](H, st); return { b, a: Math.min(a, need), need, ok: a >= need }; });
+  $("#tbadge").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">Badges</div><span class="mute" style="font-size:11.5px">${got.filter(g => g.ok).length} of ${got.length}</span></div><div class="bdg">${got.map((g, i) => `<div class="bd ${g.ok ? "got" : ""}" data-i="${i}" style="--k:${g.b[2]}"><span class="bi">${icon(g.b[1])}</span><b>${esc(g.b[0])}</b><small>${g.ok ? "Got it" : g.a + "/" + g.need}</small></div>`).join("")}</div>`;
+  $$("#tbadge .bd").forEach(el => el.onclick = () => { const g = got[+el.dataset.i]; sheet(`<div class="sh-top"><span class="sh-ic" style="--k:${g.b[2]}">${icon(g.b[1])}</span><div><div class="sh-k">${g.ok ? "Unlocked" : "Locked · " + g.a + " of " + g.need}</div><h3>${esc(g.b[0])}</h3></div></div><p class="sub" style="margin-top:10px">${esc(g.b[3])}</p><div class="bar-t" style="margin-top:12px"><i style="width:${Math.round(g.a / g.need * 100)}%;background:${g.b[2]}"></i></div>`, g.b[2]); if (g.ok) burst(innerWidth / 2, innerHeight / 2); });
+  // heatmap: last 12 weeks
+  const ws = addDays(weekStart(n0), -77), cells = [];
+  for (let r = 0; r < 7; r++) { cells.push(`<span>${["M", "T", "W", "T", "F", "S", "S"][r]}</span>`); for (let c = 0; c < 12; c++) { const d = addDays(ws, c * 7 + r), fut = d > n0 && PHQ.dkey(d) !== PHQ.dkey(n0), s2 = fut ? null : score(d);
+      cells.push(`<i class="${fut ? "fu" : s2.rest ? "ch" : ""} ${PHQ.dkey(d) === PHQ.dkey(n0) ? "td" : ""}" data-k="${PHQ.dkey(d)}" style="${!fut && !s2.rest && s2.frac ? `background:color-mix(in srgb,var(--a1) ${Math.round(20 + s2.frac * 80)}%,rgba(255,255,255,.05))` : ""}"></i>`); } }
+  $("#theat").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">Last 12 weeks</div><div class="hleg">less <i style="background:rgba(255,255,255,.05)"></i><i style="background:color-mix(in srgb,var(--a1) 50%,transparent)"></i><i style="background:var(--a1)"></i> more · <i style="background:rgba(199,184,255,.25)"></i> chill</div></div><div class="hm">${cells.join("")}</div>`;
+  $$("#theat .hm i:not(.fu)").forEach(el => el.onclick = () => { const [y, m, dd] = el.dataset.k.split("-").map(Number), d = new Date(y, m - 1, dd), s3 = score(d);
+    sheet(`<div class="sh-top"><span class="sh-ic">${icon("calendar")}</span><div><div class="sh-k">${PHQ.fmtDate(d)}</div><h3>${s3.rest ? "Chill day" : s3.done + " of " + s3.total + " done" + (s3.skipped ? " · " + s3.skipped + " skipped" : "")}</h3></div></div>`); });
+  PHQ.later(() => $$("#tquest i[data-w], #tlevel i[data-w]").forEach(i => i.style.width = Math.max(3, i.dataset.w) + "%"));
+}
+
+/* ---- Focus background sound (made live, no files) ---- */
+let SND = null;
+function sound(kind) { if (SND) { try { SND.ctx.close(); } catch (e) { } SND = null; } if (kind === "off") return;
+  const ctx = new (window.AudioContext || window.webkitAudioContext)(), len = ctx.sampleRate * 4, buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0); let last = 0;
+  for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; if (kind === "rain") d[i] = w * .5; else { last = (last + .02 * w) / 1.02; d[i] = last * 3.5; } }
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const f = ctx.createBiquadFilter(), g = ctx.createGain();
+  if (kind === "rain") { f.type = "bandpass"; f.frequency.value = 1400; f.Q.value = .6; g.gain.value = .22; }
+  else if (kind === "ocean") { f.type = "lowpass"; f.frequency.value = 700; g.gain.value = .35; const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = .09; lg.gain.value = .25; lfo.connect(lg).connect(g.gain); lfo.start(); }
+  else { f.type = "lowpass"; f.frequency.value = 420; g.gain.value = .5; }
+  src.connect(f).connect(g).connect(ctx.destination); src.start(); SND = { ctx }; }
+$$("#fsnd button").forEach(b => b.onclick = () => { $$("#fsnd button").forEach(x => x.classList.toggle("on", x === b)); segPill($("#fsnd")); sound(b.dataset.v); });
+
+/* ---- Settings panes ---- */
+let PANE = "day";
+$$("#snav button").forEach(b => b.onclick = () => { PANE = b.dataset.p; $$("#snav button").forEach(x => x.classList.toggle("on", x === b)); $$(".spane").forEach(p => p.classList.toggle("on", p.dataset.p === PANE)); segPill($("#snav")); drawPanes(); if (window.PHQfit) window.PHQfit(); });
+function segSet(id, v, fn) { const el = $(id); $$("button", el).forEach(b => { b.classList.toggle("on", b.dataset.v === String(v)); b.onclick = () => { fn(b.dataset.v); }; }); PHQ.later(() => segPill(el)); }
+function drawPanes() {
+  segPill($("#snav"));
+  // day pane: chill days
+  $("#dpick").innerHTML = [1, 2, 3, 4, 5, 6, 0].map(w => `<button data-w="${w}" class="${(SS.rest || []).includes(w) ? "on" : ""}" aria-label="${PHQ.DOW[w]}">${PHQ.DOW3[w].slice(0, 2)}</button>`).join("");
+  $$("#dpick button").forEach(b => b.onclick = () => { const w = +b.dataset.w, r = new Set(SS.rest || []); r.has(w) ? r.delete(w) : r.add(w); if (r.size > 3) return; SS.rest = [...r]; commit(); });
+  // chess pane
+  const base = weekStart(clock()), order = [1, 2, 3, 4, 5, 6, 0];
+  $("#cwk").innerHTML = order.map(w => { const d = addDays(base, (w + 6) % 7), ch = chess(d), chill = (SS.rest || []).includes(w);
+    return `<div class="cwd ${chill ? "chill" : ""}" data-w="${w}"><div style="display:flex;justify-content:space-between"><b>${PHQ.DOW[w]}</b>${ch.own ? `<span class="own">yours</span>` : ""}</div>${chill ? `<span>Chill day</span>` : `<span>📘 ${esc(ch.course)}</span><span>🧩 ${esc(ch.puzzle)}</span><span>♟ ${esc(ch.games)}</span>`}</div>`; }).join("");
+  $$("#cwk .cwd:not(.chill)").forEach(el => el.onclick = () => chessDaySheet(+el.dataset.w));
+  $("#crs").innerHTML = (SS.courses || []).map((c, i) => `<span class="chip" style="--k:#7cc4ff">${icon("book")} ${esc(c)}<button data-i="${i}" aria-label="Remove ${esc(c)}">×</button></span>`).join("");
+  $$("#crs button").forEach(b => b.onclick = () => { SS.courses.splice(+b.dataset.i, 1); commit(); });
+  $("#cradd").onclick = () => { const v = $("#crin").value.trim(); if (!v) return; SS.courses = [...(SS.courses || []), v]; commit(); };
+  // buddy pane
+  const B = SS.buddy || { name: "Sunny", tone: "kind" };
+  $("#bname").value = B.name; $("#bname").onchange = e => { SS.buddy = { ...B, name: e.target.value.trim() || "Sunny" }; commit(); };
+  segSet("#btone", B.tone, v => { SS.buddy = { ...B, tone: v }; commit(); say(pick(M("tick")), "joy"); });
+  segSet("#bnudge", SS.nudge ?? 10, v => { SS.nudge = +v; commit(); });
+  segSet("#bsound", SS.sound ? 1 : 0, v => { SS.sound = +v; commit(); });
+  $("#bgoal").innerHTML = stepper((SS.goal || 80) + " % done"); $("#bgoal").onclick = e => { const a = e.target.closest("button"); if (!a) return; SS.goal = Math.max(50, Math.min(100, (SS.goal || 80) + (a.dataset.a === "+" ? 10 : -10))); commit(); };
+  $("#breas").value = (SS.reasons || []).join("\n"); $("#breas").onchange = e => { SS.reasons = e.target.value.split("\n").map(x => x.trim()).filter(Boolean).filter(x => x.toLowerCase() !== "other"); commit(); };
+  $("#bidea").value = (SS.ideas || []).join("\n"); $("#bidea").onchange = e => { SS.ideas = e.target.value.split("\n").map(x => x.trim()).filter(Boolean); commit(); };
+  // look pane
+  $("#thm").innerHTML = Object.entries(PHQ.THEMES).map(([k, T]) => `<button data-t="${k}" class="${(SS.theme || "aurora") === k ? "on" : ""}" style="background:linear-gradient(135deg,${T[1]},${T[2]})">${T[0]}</button>`).join("");
+  $$("#thm button").forEach(b => b.onclick = () => { SS.theme = b.dataset.t; PHQ.applyTheme(SS.theme); commit(); });
+}
+function chessDaySheet(w) { const base = weekStart(clock()), d = addDays(base, (w + 6) % 7), ch = chess(d), o = (SS.chess || {})[w] || {};
+  const opt = (arr, cur) => arr.map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("");
+  const courses = [...new Set([...(SS.courses || []), ch.course])].map(c => [c, c]), pzs = Object.entries(PHQ.KEYN).map(([k, n]) => [k, n]);
+  sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#7cc4ff">${icon("knight")}</span><div><div class="sh-k">Chess on ${PHQ.DOW[w]}s</div><h3>Make this day yours</h3></div></div>
+    <label class="fl2">Chessable course<select class="ni" id="cdc">${opt(courses, o.course || ch.course)}</select></label>
+    <label class="fl2">Puzzle theme<select class="ni" id="cdp"><option value="">Plan's choice: ${esc(ch.puzzle)}</option>${opt(pzs, o.pz)}</select></label>
+    <label class="fl2">Games<input class="ni" id="cdg" maxlength="60" value="${esc(o.games || ch.games)}"></label>
+    <div class="sh-links"><button class="btn" id="cdok">${icon("check")} Save</button>${(SS.chess || {})[w] ? `<button class="btn ghost" id="cdrm">${icon("reset")} Back to the rotation</button>` : ""}</div>`, "#7cc4ff");
+  $("#cdok").onclick = () => { SS.chess = { ...(SS.chess || {}), [w]: { course: $("#cdc").value, pz: $("#cdp").value || undefined, games: $("#cdg").value.trim() } }; closeSheet(); commit(); };
+  const rm = $("#cdrm"); if (rm) rm.onclick = () => { const C2 = { ...(SS.chess || {}) }; delete C2[w]; SS.chess = C2; closeSheet(); commit(); };
+}
+
+function refreshAll() { drawNow(); drawDay(); drawBuddy(); drawWins(); drawTrophies(); }
 
 /* ---------- Settings ---------- */
 function segPill(seg) { const on = seg && seg.querySelector("button.on"), sp = seg && seg.querySelector(".sp"); if (on && sp) { sp.style.left = on.offsetLeft + "px"; sp.style.width = on.offsetWidth + "px"; } }
 let SS = settings();
-const commit = () => { saveSettings(SS); drawSettings(); drawNow(); drawDay(); drawBuddy(); drawFocusOn(); };
+const commit = () => { saveSettings(SS); drawSettings(); drawPanes(); drawNow(); drawDay(); drawBuddy(); drawFocusOn(); drawWins(); drawTrophies(); };
 const stepper = (val, dn, up) => `<button data-a="-" aria-label="Less">−</button><b>${val}</b><button data-a="+" aria-label="More">+</button>`;
 function drawSettings() {
   const L = day(clock(), SS);
@@ -950,14 +1237,18 @@ function renameSheet(i) {
   const b = i == null ? null : SS.blocks[i];
   sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#8be9d6">${icon("target")}</span><div><div class="sh-k">${b ? "Rename block" : "Add a block"}</div><h3>${b ? esc(b.name) : "New block"}</h3></div></div>
     <input class="ni" id="nin" maxlength="40" value="${b ? esc(b.name) : ""}" placeholder="Name, e.g. Walk, Reading, Calls">
+    ${b ? `<label class="fl2">What to do (one step per line, empty = the plan's steps)<textarea class="ni" id="nsteps" rows="3" style="resize:none">${esc((b.steps || []).join("\n"))}</textarea></label><label class="fl2">A link to open (optional)<input class="ni" id="nlink" value="${esc(b.link || "")}" placeholder="https://..."></label>` : ""}
     ${b ? "" : `<div class="catp" id="catp">${["custom", "claude", "poppy", "chess", "gym", "bible", "meal"].map((k, j) => `<button class="chip ${j ? "" : "on"}" data-k="${k}" style="--k:${CAT[k].c}">${icon(CAT[k].i)} ${CAT[k].n}</button>`).join("")}</div>`}
     <div class="sh-links"><button class="btn" id="nok">${icon("check")} ${b ? "Save" : "Add at the end"}</button>${b && b.custom ? `<button class="btn ghost" id="ndel">${icon("x")} Delete</button>` : ""}</div>`, "#8be9d6");
   let cat = "custom"; $$("#catp button").forEach(x => x.onclick = () => { cat = x.dataset.k; $$("#catp button").forEach(y => y.classList.toggle("on", y === x)); });
   setTimeout(() => { const n = $("#nin"); if (n) n.focus(); }, 300);
-  $("#nok").onclick = () => { const v = ($("#nin").value || "").trim() || "My block"; if (b) b.name = v; else SS.blocks.push({ id: "u" + Date.now(), cat, name: v, min: 30, on: 1, custom: 1, kind: cat === "chess" ? "games" : undefined }); $(".veil").classList.remove("on"); commit(); };
+  $("#nok").onclick = () => { const v = ($("#nin").value || "").trim() || "My block"; if (b) { b.name = v; const st = ($("#nsteps").value || "").split("\n").map(x => x.trim()).filter(Boolean); if (st.length) b.steps = st; else delete b.steps; const lk = ($("#nlink").value || "").trim(); if (/^https?:\/\//.test(lk)) b.link = lk; else delete b.link; } else SS.blocks.push({ id: "u" + Date.now(), cat, name: v, min: 30, on: 1, custom: 1, kind: cat === "chess" ? "games" : undefined }); $(".veil").classList.remove("on"); commit(); };
   const del = $("#ndel"); if (del) del.onclick = () => { SS.blocks.splice(i, 1); $(".veil").classList.remove("on"); commit(); };
 }
 $("#sadd").onclick = () => renameSheet(null);
+$("#sshare2").onclick = () => $("#sshare").click();
+$("#sreset2").onclick = () => $("#sreset").click();
+$("#sclr").onclick = () => { sheet(`<div class="sh-k">Clear all check-ins?</div><h3 style="margin-top:4px">This deletes every Started, Done and Skip on this device.</h3><p class="sub" style="margin-top:8px">Your plan and settings stay. This can't be undone.</p><div class="sh-links"><button class="btn" id="clrok" style="background:linear-gradient(135deg,#ff8a8a,#ffb86b)">${icon("x")} Yes, clear them</button></div>`, "#ff8a8a"); $("#clrok").onclick = () => { localStorage.removeItem("phq-done-v1"); closeSheet(); refreshAll(); }; };
 $("#sreset").onclick = () => { sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#ffb86b">${icon("reset")}</span><div><div class="sh-k">Reset</div><h3>Go back to the original plan?</h3></div></div><p class="sh-sub">Your changes on this device will be lost.</p><div class="sh-links"><button class="btn" id="rok">${icon("reset")} Yes, reset</button></div>`, "#ffb86b");
   $("#rok").onclick = () => { resetSettings(); SS = clone(DEFAULT); $(".veil").classList.remove("on"); commit(); resetSettings(); }; };
 $("#sshare").onclick = () => { const code = exportCode();
@@ -967,9 +1258,9 @@ $("#sshare").onclick = () => { const code = exportCode();
   $("#sta").onfocus = e => e.target.select();
   $("#suse").onclick = () => { try { importCode($("#sta").value); SS = settings(); $(".veil").classList.remove("on"); commit(); } catch (e) { $("#sta").style.borderColor = "#ff8a8a"; } }; };
 
-function all() { drawNow(); drawDay(); drawBuddy(); drawWins(); drawFocusOn(); drawSettings(); drawTimer(); }
+function all() { drawNow(); drawDay(); drawBuddy(); drawWins(); drawTrophies(); drawFocusOn(); drawSettings(); drawTimer(); }
 all();
-window.onTab = name => { if (name === "Now") drawNow(); if (name === "Day") drawDay(); if (name === "Focus") { drawFocusOn(); drawTimer(); } if (name === "Settings") drawSettings(); if (name === "Buddy") drawBuddy(); if (name === "Wins") drawWins(); setTimeout(() => segPill($("#tpre")), 30); };
+window.onTab = name => { if (name === "Now") drawNow(); if (name === "Day") drawDay(); if (name === "Focus") { drawFocusOn(); drawTimer(); } if (name === "Settings") { drawSettings(); drawPanes(); } if (name === "Buddy") drawBuddy(); if (name === "Wins") drawWins(); if (name === "Trophies") drawTrophies(); setTimeout(() => segPill($("#tpre")), 30); };
 window.onResize = () => segPill($("#tpre"));
 setInterval(drawTimer, 1000);
 let lastBlock = -2; setInterval(() => { const n = now(clock()); if (n.i !== lastBlock) { lastBlock = n.i; drawNow(); drawDay(); drawFocusOn(); } else { drawNow(); } }, 30000);
@@ -1035,7 +1326,7 @@ let lastBlock = -2; setInterval(() => { const n = now(clock()); if (n.i !== last
 
   let start = 0; try { start = +sessionStorage.getItem("tab:" + location.pathname) || 0; } catch (e) { }
   const hm = decodeURIComponent(location.hash.slice(1)).toLowerCase(); if (hm) { const k = secs.findIndex(s => s.dataset.tab.toLowerCase() === hm); if (k >= 0) start = k; }
-  window.PHQgo = go;
+  window.PHQgo = go; window.PHQfit = () => { if (cur >= 0) fit(views[cur]); };
   go(Math.min(start, views.length - 1), false);
   addEventListener("load", () => setTimeout(() => views.forEach(fit), 60));
   if (D.fonts && D.fonts.ready) D.fonts.ready.then(() => { views.forEach(fit); const b = btns[cur]; PILL.style.left = b.offsetLeft + "px"; PILL.style.width = b.offsetWidth + "px"; });

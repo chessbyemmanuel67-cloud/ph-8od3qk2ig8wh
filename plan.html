@@ -204,12 +204,19 @@ const PHQ = (() => {
   const KEYN = { fork: "Forks", pin: "Pins", quietMove: "Quiet moves", advancedPawn: "Pawn breaks", endgame: "Endgames", rookEndgame: "Rook endgames", discoveredAttack: "Discovered attacks", mateIn2: "Mate in 2", mateIn3: "Mate in 3", defensiveMove: "Defend", storm: "Puzzle Storm", streak: "Puzzle Streak" };
   function chess(d) {
     const w = d.getDay(), ab = weekAB(d), pz = CHESS.puzzle[ab][w];
-    return { w, ab, course: CHESS.course[ab][w], puzzle: pz[0], pzKeys: pz[1], games: CHESS.games[ab][w], how: CHESS.how[w], links: pz[1].map(k => [(KEYN[k] || k) + " on Lichess", LI(k)]) };
+    let course = CHESS.course[ab][w], pName = pz[0], pKeys = pz[1], games = CHESS.games[ab][w], own = false;
+    let O = null; try { O = (JSON.parse(localStorage.getItem("phq-settings-v1")) || {}).chess; } catch (e) { }
+    const o = O && O[w]; if (o) { own = true; if (o.course) course = o.course; if (o.pz) { pName = KEYN[o.pz] || o.pz; pKeys = [o.pz]; } if (o.games) games = o.games; }
+    return { w, ab, own, course, puzzle: pName, pzKeys: pKeys, games, how: CHESS.how[w], links: pKeys.map(k => [(KEYN[k] || k) + " on Lichess", LI(k)]) };
   }
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
   const DEFAULT = {
-    v: 2, wake: "06:00", bed: "23:00", brk: 15, rest: [0],
+    v: 2, wake: "06:00", bed: "23:00", brk: 15, rest: [0], goal: 80, theme: "aurora", sound: 1, nudge: 10,
+    buddy: { name: "Sunny", tone: "kind" },
+    reasons: ["Tired", "Busy", "Moved it", "Not feeling well", "Forgot"],
+    ideas: ["Play a video game", "Call or visit a friend", "Go for a walk outside", "Watch an episode of something", "Play a fun chess variant", "Take a power nap", "Cook something new", "Play football or shoot hoops", "Listen to music, eyes closed", "Board game or cards with family"],
+    courses: ["Sicilian Defense", "Positional study", "Pawn structures", "Endgames"], chess: {},
     blocks: [
       { id: "b1", cat: "bible", name: "Bible reading", min: 30, on: 1 },
       { id: "bf", cat: "meal", name: "Breakfast", min: 30, on: 1 },
@@ -230,13 +237,14 @@ const PHQ = (() => {
   };
   const SKEY = "phq-settings-v1";
   const clone = o => JSON.parse(JSON.stringify(o));
-  function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; } return s; } } catch (e) { } return clone(DEFAULT); }
+  function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { for (const k in DEFAULT) if (s[k] === undefined) s[k] = clone(DEFAULT[k]); if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; } return s; } } catch (e) { } return clone(DEFAULT); }
   function saveSettings(s) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { } }
   function resetSettings() { try { localStorage.removeItem(SKEY); } catch (e) { } }
   const isDefault = () => { try { return !localStorage.getItem(SKEY); } catch (e) { return true; } };
 
   /* what each kind of block asks of you (plain, the same every day; only chess changes) */
-  function info(b, d, nth, of) {
+  function info(b, d, nth, of) { const I = info0(b, d, nth, of); if (b.steps && b.steps.length) I.what = b.steps; if (b.link) I.links = [[b.linkName || "Your link", b.link], ...I.links]; return I; }
+  function info0(b, d, nth, of) {
     const ch = chess(d);
     switch (b.cat) {
       case "bible": return { sub: "Reading " + nth + " of " + of + " · " + b.min + " min", what: ["Read slowly. Pick one line to keep.", "Pray for a few minutes when you finish."], links: [["Open the Bible", "https://www.bible.com"]] };
@@ -253,6 +261,10 @@ const PHQ = (() => {
   }
 
   /* ---------- the day plan: blocks in your order, a break after each activity, free time at the end ---------- */
+  const SHKEY = "phq-shift-v1";
+  const shiftAll = () => { try { return JSON.parse(localStorage.getItem(SHKEY)) || {}; } catch (e) { return {}; } };
+  const shiftOn = d => shiftAll()[dkey(d)] || null;
+  function setShift(d, from, by) { const A = shiftAll(), k = dkey(d); if (!by) delete A[k]; else A[k] = { from, by }; try { localStorage.setItem(SHKEY, JSON.stringify(A)); } catch (e) { } }
   const isRest = (d, S = settings()) => (S.rest || [0]).includes(d.getDay());
   function day(d, S = settings()) {
     if (isRest(d, S)) { const w = toMin(S.wake), b = toMin(S.bed) <= w ? toMin(S.bed) + 1440 : toMin(S.bed); const L = [{ s: w, e: b, cat: "free", title: "Chill day", sub: DOW[d.getDay()] + " · do whatever you want", what: ["No plan and no tracking today.", "Rest, play, church, friends: your call.", "Your streak is safe. Chill days never break it."], links: [], tag: "" }]; L.over = 0; L.bed = b; L.wake = w; L.S = S; L.rest = true; return L; }
@@ -267,6 +279,7 @@ const PHQ = (() => {
       const calm = c => c === "meal" || c === "free";
       if (nx && !calm(b.cat) && !calm(nx.cat) && S.brk > 0) { L.push({ s: t, e: t + S.brk, cat: "rest", title: "Break", sub: S.brk + " min · stand up, water", what: ["Stand up, drink water, look away from screens."], links: [], tag: "" }); t += S.brk; }
     });
+    const sh = shiftOn(d); if (sh && sh.by) { L.forEach(x => { if (x.s >= sh.from) { x.s += sh.by; x.e += sh.by; } }); if (t > sh.from) t += sh.by; L.late = sh; const at = L.findIndex(x => x.s >= sh.from + sh.by); L.splice(at < 0 ? L.length : at, 0, { s: sh.from, e: sh.from + sh.by, cat: "rest", title: "Catching up", sub: "+" + sh.by + " min · you pushed the day later", what: ["Finish what you were on, then start the next block fresh."], links: [], tag: "" }); }
     if (t < bed) L.push({ s: t, e: bed, cat: "free", title: "Evening play time", sub: "Games, friends, family, chill", what: ["Your time: games, friends, family, anything.", "Last 30 min before bed: screens away."], links: [], tag: "" });
     L.over = Math.max(0, t - bed); L.bed = bed; L.wake = toMin(S.wake); L.S = S;
     return L;
@@ -294,17 +307,17 @@ const PHQ = (() => {
   function toggle(d, id) { const on = stateOf(d, id) !== "done"; setState(d, id, on ? "done" : ""); return on; }
   const tickable = x => x.id && !["rest", "free", "meal"].includes(x.cat);
   function score(d, S = settings()) { const L = day(d, S); if (L.rest) return { rest: true, done: 0, total: 0, frac: 0 }; const T = L.filter(tickable), D = doneOn(d), G = logOn(d); const done = T.filter(x => D.includes(x.id)).length, skipped = T.filter(x => (G[x.id] || {}).s === "skipped").length, started = T.filter(x => (G[x.id] || {}).s === "started").length; return { rest: false, done, skipped, started, total: T.length, frac: T.length ? done / T.length : 0, T, D, G }; }
-  const GOOD = .8;   // a day counts for the streak at 80 % of activities ticked
+  const goalF = () => (settings().goal || 80) / 100;   // a day counts for the streak at this share of blocks done (Settings)
   function stats(t = clock()) {
     const S = settings(), A = doneAll(); let streak = 0, best = 0, run = 0, xp = 0;
-    const today = score(t, S), todayGood = !today.rest && today.frac >= GOOD;
+    const today = score(t, S), todayGood = !today.rest && today.frac >= goalF();
     // walk back from yesterday (today only adds once it is good); chill days are skipped, never break it
-    for (let k = 1; k < 400; k++) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= GOOD) streak++; else break; }
+    for (let k = 1; k < 400; k++) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= goalF()) streak++; else break; }
     if (todayGood) streak++;
     // xp + best streak over everything stored
     const keys = Object.keys(A).sort(); let prev = null;
     keys.forEach(k => { const [y, m, dd] = k.split("-").map(Number), d = new Date(y, m - 1, dd), sc = score(d, S); xp += sc.done * 10 + (sc.total && sc.done === sc.total ? 50 : 0); });
-    for (let k = 120; k >= 0; k--) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= GOOD) { run++; best = Math.max(best, run); } else if (k > 0) run = 0; }
+    for (let k = 120; k >= 0; k--) { const d = addDays(t, -k); if (isRest(d, S)) continue; const sc = score(d, S); if (sc.frac >= goalF()) { run++; best = Math.max(best, run); } else if (k > 0) run = 0; }
     const TIT = ["Rookie", "Starter", "Grinder", "Locked in", "Machine", "Beast", "Elite", "Legend"];
     const lvl = Math.floor(Math.sqrt(xp / 120)) + 1, lo = Math.pow(lvl - 1, 2) * 120, hi = Math.pow(lvl, 2) * 120;
     return { streak, best: Math.max(best, streak), xp, lvl, title: TIT[Math.min(TIT.length - 1, lvl - 1)], lvlFrac: (xp - lo) / (hi - lo), toNext: hi - xp, today };
@@ -325,8 +338,49 @@ const PHQ = (() => {
     const g = c.getContext("2d"); g.scale(dpr, dpr); const cols = ["#8be9d6", "#b49cff", "#f3d27a", "#ff9e7a", "#7cc4ff", "#a6ef7f", "#f58fd4"];
     const N = big ? 160 : 36, P = Array.from({ length: N }, () => { const a = big ? Math.random() * Math.PI * 2 : -Math.PI / 2 + (Math.random() - .5) * 2.2, v = (big ? 7 : 5) + Math.random() * (big ? 9 : 5); return { x: big ? W / 2 : x, y: big ? H * .45 : y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (big ? 3 : 1), r: 3 + Math.random() * 4, c: cols[Math.random() * cols.length | 0], rot: Math.random() * 6, vr: (Math.random() - .5) * .4, sq: Math.random() < .5 }; });
     const t0 = performance.now(); (function f(t) { const k = (t - t0) / 1000; g.clearRect(0, 0, W, H); P.forEach(p => { p.vy += .32; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.rot += p.vr; g.save(); g.globalAlpha = Math.max(0, 1 - k / (big ? 2.6 : 1.4)); g.translate(p.x, p.y); g.rotate(p.rot); g.fillStyle = p.c; if (p.sq) g.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); else { g.beginPath(); g.arc(0, 0, p.r / 1.4, 0, 7); g.fill(); } g.restore(); }); if (k < (big ? 2.6 : 1.4)) requestAnimationFrame(f); else c.remove(); })(t0);
-    try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), gg = a.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(big ? 523 : 660, a.currentTime); o.frequency.exponentialRampToValueAtTime(big ? 1046 : 990, a.currentTime + .12); gg.gain.setValueAtTime(.0001, a.currentTime); gg.gain.exponentialRampToValueAtTime(.12, a.currentTime + .02); gg.gain.exponentialRampToValueAtTime(.0001, a.currentTime + (big ? .7 : .3)); o.connect(gg).connect(a.destination); o.start(); o.stop(a.currentTime + .8); } catch (e) { }
+    if (settings().sound) try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), gg = a.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(big ? 523 : 660, a.currentTime); o.frequency.exponentialRampToValueAtTime(big ? 1046 : 990, a.currentTime + .12); gg.gain.setValueAtTime(.0001, a.currentTime); gg.gain.exponentialRampToValueAtTime(.12, a.currentTime + .02); gg.gain.exponentialRampToValueAtTime(.0001, a.currentTime + (big ? .7 : .3)); o.connect(gg).connect(a.destination); o.start(); o.stop(a.currentTime + .8); } catch (e) { }
   }
+
+  /* ---------- colour themes (Settings → Look) ---------- */
+  const THEMES = { aurora: ["Aurora", "#8be9d6", "#b49cff"], sunset: ["Sunset", "#ffb38a", "#ff7eb3"], ocean: ["Ocean", "#7cc4ff", "#6fe3c5"], forest: ["Forest", "#a6ef7f", "#5fd4a0"], gold: ["Gold", "#f3d27a", "#ff9e7a"], berry: ["Berry", "#f58fd4", "#9d8cff"] };
+  function applyTheme(k) { const T = THEMES[k || settings().theme] || THEMES.aurora, r = document.documentElement.style; r.setProperty("--a1", T[1]); r.setProperty("--a2", T[2]); r.setProperty("--grad", `linear-gradient(135deg,${T[1]},${T[2]})`); }
+  applyTheme();
+
+  /* ---------- a verse for each Bible reading (KJV, public domain) ---------- */
+  const VERSES = [
+    ["The LORD is my shepherd; I shall not want.", "Psalm 23:1"],
+    ["I can do all things through Christ which strengtheneth me.", "Philippians 4:13"],
+    ["Trust in the LORD with all thine heart; and lean not unto thine own understanding.", "Proverbs 3:5"],
+    ["In all thy ways acknowledge him, and he shall direct thy paths.", "Proverbs 3:6"],
+    ["Be strong and of a good courage; be not afraid, neither be thou dismayed: for the LORD thy God is with thee whithersoever thou goest.", "Joshua 1:9"],
+    ["But they that wait upon the LORD shall renew their strength; they shall mount up with wings as eagles; they shall run, and not be weary; and they shall walk, and not faint.", "Isaiah 40:31"],
+    ["And we know that all things work together for good to them that love God, to them who are the called according to his purpose.", "Romans 8:28"],
+    ["But seek ye first the kingdom of God, and his righteousness; and all these things shall be added unto you.", "Matthew 6:33"],
+    ["God is our refuge and strength, a very present help in trouble.", "Psalm 46:1"],
+    ["For God hath not given us the spirit of fear; but of power, and of love, and of a sound mind.", "2 Timothy 1:7"],
+    ["Thy word is a lamp unto my feet, and a light unto my path.", "Psalm 119:105"],
+    ["Come unto me, all ye that labour and are heavy laden, and I will give you rest.", "Matthew 11:28"],
+    ["And let us not be weary in well doing: for in due season we shall reap, if we faint not.", "Galatians 6:9"],
+    ["And whatsoever ye do, do it heartily, as to the Lord, and not unto men.", "Colossians 3:23"],
+    ["This is the day which the LORD hath made; we will rejoice and be glad in it.", "Psalm 118:24"],
+    ["His compassions fail not. They are new every morning: great is thy faithfulness.", "Lamentations 3:22-23"],
+    ["If any of you lack wisdom, let him ask of God, that giveth to all men liberally, and upbraideth not; and it shall be given him.", "James 1:5"],
+    ["Commit thy works unto the LORD, and thy thoughts shall be established.", "Proverbs 16:3"],
+    ["Delight thyself also in the LORD; and he shall give thee the desires of thine heart.", "Psalm 37:4"],
+    ["Fear thou not; for I am with thee: be not dismayed; for I am thy God: I will strengthen thee; yea, I will help thee.", "Isaiah 41:10"],
+    ["Whatsoever thy hand findeth to do, do it with thy might.", "Ecclesiastes 9:10"],
+    ["Casting all your care upon him; for he careth for you.", "1 Peter 5:7"],
+    ["So teach us to number our days, that we may apply our hearts unto wisdom.", "Psalm 90:12"],
+    ["Keep thy heart with all diligence; for out of it are the issues of life.", "Proverbs 4:23"],
+    ["Let your light so shine before men, that they may see your good works, and glorify your Father which is in heaven.", "Matthew 5:16"],
+    ["Be still, and know that I am God.", "Psalm 46:10"],
+    ["The steps of a good man are ordered by the LORD: and he delighteth in his way.", "Psalm 37:23"],
+    ["Be not overcome of evil, but overcome evil with good.", "Romans 12:21"],
+    ["Iron sharpeneth iron; so a man sharpeneth the countenance of his friend.", "Proverbs 27:17"],
+    ["For God so loved the world, that he gave his only begotten Son, that whosoever believeth in him should not perish, but have everlasting life.", "John 3:16"],
+    ["The LORD bless thee, and keep thee.", "Numbers 6:24"],
+  ];
+  const verse = (d, nth = 1) => VERSES[(dayNo(d) * 5 + nth * 7 + 1000 * VERSES.length) % VERSES.length];
 
   /* ---------- small UI helpers shared by every page ---------- */
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -356,7 +410,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, GOOD, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -575,7 +629,7 @@ window.onTab = n => { if (n === "24 hours") drawDial(); if (n === "The week") dr
 
   let start = 0; try { start = +sessionStorage.getItem("tab:" + location.pathname) || 0; } catch (e) { }
   const hm = decodeURIComponent(location.hash.slice(1)).toLowerCase(); if (hm) { const k = secs.findIndex(s => s.dataset.tab.toLowerCase() === hm); if (k >= 0) start = k; }
-  window.PHQgo = go;
+  window.PHQgo = go; window.PHQfit = () => { if (cur >= 0) fit(views[cur]); };
   go(Math.min(start, views.length - 1), false);
   addEventListener("load", () => setTimeout(() => views.forEach(fit), 60));
   if (D.fonts && D.fonts.ready) D.fonts.ready.then(() => { views.forEach(fit); const b = btns[cur]; PILL.style.left = b.offsetLeft + "px"; PILL.style.width = b.offsetWidth + "px"; });
