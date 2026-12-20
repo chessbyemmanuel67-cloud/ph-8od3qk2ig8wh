@@ -285,7 +285,7 @@ const PHQ = (() => {
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
   const DEFAULT = {
-    v: 3, wake: "06:00", bed: "23:00", brk: 15, rest: [0], goal: 80, theme: "aurora", sound: 1, nudge: 10,
+    v: 4, wake: "06:00", bed: "23:00", brk: 15, rest: [0], goal: 80, theme: "aurora", sound: 1, nudge: 10,
     buddy: { name: "Sunny", tone: "kind" },
     reasons: ["Tired", "Busy", "Moved it", "Not feeling well", "Forgot"],
     ideas: ["Play a video game", "Call or visit a friend", "Go for a walk outside", "Watch an episode of something", "Play a fun chess variant", "Take a power nap", "Cook something new", "Play football or shoot hoops", "Listen to music, eyes closed", "Board game or cards with family"],
@@ -299,7 +299,7 @@ const PHQ = (() => {
       { id: "g1", cat: "trip", name: "Travel to the gym", min: 15, on: 1 },
       { id: "gy", cat: "gym", name: "Gym", min: 60, on: 1 },
       { id: "g2", cat: "trip", name: "Travel home", min: 15, on: 1 },
-      { id: "g3", cat: "wash", name: "Shower", min: 15, on: 1 },
+      { id: "g3", cat: "wash", name: "Shower", min: 20, on: 1 },
       { id: "cp", cat: "chess", name: "Chess puzzles", min: 60, on: 1, kind: "puzzles" },
       { id: "lu", cat: "meal", name: "Lunch", min: 45, on: 1 },
       { id: "lb", cat: "free", name: "Play time", min: 60, on: 1 },
@@ -315,7 +315,8 @@ const PHQ = (() => {
   const SKEY = "phq-settings-v1";
   const clone = o => JSON.parse(JSON.stringify(o));
   function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { for (const k in DEFAULT) if (s[k] === undefined) s[k] = clone(DEFAULT[k]); if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; }
-      if (s.v === 2) { const gi = s.blocks.findIndex(b => b.id === "gy"); if (gi >= 0 && !s.blocks.some(b => b.id === "g1")) { const D = Object.fromEntries(DEFAULT.blocks.map(b => [b.id, b])); s.blocks.splice(gi + 1, 0, clone(D.g2), clone(D.g3)); s.blocks.splice(gi, 0, clone(D.g1)); } s.v = 3; } return s; } } catch (e) { } return clone(DEFAULT); }
+      if (s.v === 2) { const gi = s.blocks.findIndex(b => b.id === "gy"); if (gi >= 0 && !s.blocks.some(b => b.id === "g1")) { const D = Object.fromEntries(DEFAULT.blocks.map(b => [b.id, b])); s.blocks.splice(gi + 1, 0, clone(D.g2), clone(D.g3)); s.blocks.splice(gi, 0, clone(D.g1)); } s.v = 3; }
+      if (s.v === 3) { const g3 = s.blocks.find(b => b.id === "g3"); if (g3 && g3.min === 15) g3.min = 20; s.v = 4; } return s; } } catch (e) { } return clone(DEFAULT); }
   function saveSettings(s) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { } }
   function resetSettings() { try { localStorage.removeItem(SKEY); } catch (e) { } }
   const isDefault = () => { try { return !localStorage.getItem(SKEY); } catch (e) { return true; } };
@@ -635,7 +636,7 @@ function drawFit() {
     `<b>Time for your life:</b> 1 h of play time after lunch${L.some(x => x.title === "Evening play time") ? ", a free evening" : ""}, and all of Sunday off. To fit them I set 4 Bible readings (the 5th is one tap away in Settings) and lights out at ${S.bed}.`,
     `<b>A ${S.brk}-minute break</b> after every activity. Meals count as breaks, so there is no extra break before or after a meal.`,
     `<b>Claude: 2 sessions of 2 h. Poppy: one 2 h session.</b> Chess: 1 h puzzles in the morning, 1 h games later.`,
-    `<b>Gym: ${gym ? dur(gym.e - gym.s) : "off"}</b>, plus 15 min travel each way and a 15 min shower after.`,
+    `<b>Gym: ${gym ? dur(gym.e - gym.s) : "off"}</b>, plus 15 min travel each way and a 20 min shower after.`,
   ].map(x => `<li><span>${x}</span></li>`).join("");
   $("#wat").innerHTML = [
     `<b>Want more time off?</b> Turning off one Bible reading gives 45 min. Poppy 2 h → 1 h 30 gives 30 min. Lights out 30 min later gives 30 min (but sleep drops to ${dur(sleep - 30)}).`,
