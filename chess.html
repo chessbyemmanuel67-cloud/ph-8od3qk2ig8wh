@@ -209,6 +209,8 @@ const PHQ = (() => {
   const CKEY = "phq-chess-v1";
   const chessLog = () => { try { const v = JSON.parse(localStorage.getItem(CKEY)); if (v && v.days) return { courses: {}, ...v }; } catch (e) { } return { days: {}, courses: {} }; };
   const saveChessLog = v => localStorage.setItem(CKEY, JSON.stringify(v));
+  function addLesson(course, d, by = 1) { const L = chessLog(), k = dkey(d || clock()), D = L.days[k] || {};
+    if (by < 0 && !(L.courses[course] > 0)) return L; L.courses[course] = Math.max(0, (L.courses[course] || 0) + by); D.les = Math.max(0, (D.les || 0) + by); L.days[k] = D; saveChessLog(L); return L; }
   const WORDS = [
     ["Puzzle", "A position with one best move. Your job is to find it."],
     ["Lichess", "A free chess website. You play games and do puzzles there."],
@@ -495,7 +497,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, fmtInfo, plain, PLAIN, WORDS, coursePlain, chessLog, saveChessLog, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, fmtInfo, plain, PLAIN, WORDS, coursePlain, chessLog, saveChessLog, addLesson, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -645,7 +647,7 @@ function drawToday() {
     <h2>${esc(c.course)}</h2><p class="pl">${esc(PHQ.coursePlain(c.course))}</p>
     <ol><li>Open your ${esc(c.course)} course on Chessable.</li><li>Do one lesson, slowly.</li><li>Tap +1 when you finish.</li></ol>
     <div class="lk"><a class="lnk" style="--k:#ffd59a" href="https://www.chessable.com" target="_blank" rel="noopener">Open Chessable ${icon("out")}</a><button class="lnk" id="cb1" style="--k:#ffd59a;cursor:pointer">${icon("check")} +1 lesson done</button><button class="lnk" id="crb" style="--k:#ffd59a;cursor:pointer">What is Chessable?</button></div>`;
-  $("#cb1").onclick = e => { const L2 = PHQ.chessLog(); L2.courses[c.course] = (L2.courses[c.course] || 0) + 1; PHQ.saveChessLog(L2); PHQ.burst(e.clientX, e.clientY); drawToday(); };
+  $("#cb1").onclick = e => { PHQ.addLesson(c.course, clock(), 1); PHQ.burst(e.clientX, e.clientY); drawToday(); };
   $("#h2").style.setProperty("--k", "#a3d4ff");
   $("#h2").innerHTML = `${live(G)}<div class="top"><span class="ibox" style="--k:#a3d4ff">${icon("knight")}</span><div><div class="k" style="color:#a3d4ff">Games + analysis · 1 h${G ? " · " + hhmm(G.s) : ""}</div><div class="sub">${esc(c.how)}</div></div></div>
     <h2>${esc(c.games)}</h2>${c.w === 0 ? "" : `<div class="tag"><button class="chip fx" id="fxb" style="--k:#a3d4ff">${icon("clock")} ${esc(PHQ.fmtInfo(c.fmt).short)} · what does this mean?</button></div>`}
@@ -703,7 +705,7 @@ function drawCourses() {
   const les = Object.keys(L.days).sort().reverse().filter(k => L.days[k].lesson).slice(0, 4);
   $("#pgk").innerHTML = `<div class="cl"><div class="k">Chessable lessons done</div>${C.map((n, i) => `<div class="crow"><span class="cn">${esc(n)}<small>${L.courses[n] || 0} lesson${(L.courses[n] || 0) === 1 ? "" : "s"} done</small></span><span class="st2" data-i="${i}"><button data-a="-" aria-label="One less">−</button><button data-a="+" aria-label="One more">+1</button></span></div>`).join("")}</div>
     <div style="display:flex;flex-direction:column;gap:7px;min-height:0;flex:1"><div class="k">Lessons you wrote</div>${les.length ? `<div class="lsn">${les.map(k => { const [y, m, dd] = k.split("-").map(Number); return `<div><small>${PHQ.DOW3[new Date(y, m - 1, dd).getDay()]} ${dd}</small>${esc(L.days[k].lesson)}</div>`; }).join("")}</div>` : `<div class="emp">Write one lesson after each games hour. Your last ones show here.</div>`}</div>`;
-  $$("#pgk .st2").forEach(el => el.onclick = e => { const b = e.target.closest("button"); if (!b) return; const n = C[+el.dataset.i], L2 = PHQ.chessLog(); L2.courses[n] = Math.max(0, (L2.courses[n] || 0) + (b.dataset.a === "+" ? 1 : -1)); PHQ.saveChessLog(L2); if (b.dataset.a === "+") PHQ.burst(e.clientX, e.clientY); drawCourses(); });
+  $$("#pgk .st2").forEach(el => el.onclick = e => { const b = e.target.closest("button"); if (!b) return; const n = C[+el.dataset.i]; PHQ.addLesson(n, clock(), b.dataset.a === "+" ? 1 : -1); if (b.dataset.a === "+") PHQ.burst(e.clientX, e.clientY); drawCourses(); });
 }
 drawToday(); drawWeek(); drawThemes(); drawProgress();
 $("#gw").innerHTML = PHQ.WORDS.map(([w, m], i) => `<div class="glass gwc rz" style="--d:${i * .15}"><b>${esc(w)}</b><span>${esc(m)}</span></div>`).join("");

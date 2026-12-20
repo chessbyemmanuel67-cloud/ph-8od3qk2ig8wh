@@ -209,6 +209,8 @@ const PHQ = (() => {
   const CKEY = "phq-chess-v1";
   const chessLog = () => { try { const v = JSON.parse(localStorage.getItem(CKEY)); if (v && v.days) return { courses: {}, ...v }; } catch (e) { } return { days: {}, courses: {} }; };
   const saveChessLog = v => localStorage.setItem(CKEY, JSON.stringify(v));
+  function addLesson(course, d, by = 1) { const L = chessLog(), k = dkey(d || clock()), D = L.days[k] || {};
+    if (by < 0 && !(L.courses[course] > 0)) return L; L.courses[course] = Math.max(0, (L.courses[course] || 0) + by); D.les = Math.max(0, (D.les || 0) + by); L.days[k] = D; saveChessLog(L); return L; }
   const WORDS = [
     ["Puzzle", "A position with one best move. Your job is to find it."],
     ["Lichess", "A free chess website. You play games and do puzzles there."],
@@ -495,7 +497,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, fmtInfo, plain, PLAIN, WORDS, coursePlain, chessLog, saveChessLog, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, fmtInfo, plain, PLAIN, WORDS, coursePlain, chessLog, saveChessLog, addLesson, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>

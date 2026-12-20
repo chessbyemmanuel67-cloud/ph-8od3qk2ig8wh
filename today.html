@@ -209,6 +209,8 @@ const PHQ = (() => {
   const CKEY = "phq-chess-v1";
   const chessLog = () => { try { const v = JSON.parse(localStorage.getItem(CKEY)); if (v && v.days) return { courses: {}, ...v }; } catch (e) { } return { days: {}, courses: {} }; };
   const saveChessLog = v => localStorage.setItem(CKEY, JSON.stringify(v));
+  function addLesson(course, d, by = 1) { const L = chessLog(), k = dkey(d || clock()), D = L.days[k] || {};
+    if (by < 0 && !(L.courses[course] > 0)) return L; L.courses[course] = Math.max(0, (L.courses[course] || 0) + by); D.les = Math.max(0, (D.les || 0) + by); L.days[k] = D; saveChessLog(L); return L; }
   const WORDS = [
     ["Puzzle", "A position with one best move. Your job is to find it."],
     ["Lichess", "A free chess website. You play games and do puzzles there."],
@@ -495,7 +497,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, fmtInfo, plain, PLAIN, WORDS, coursePlain, chessLog, saveChessLog, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, fmtInfo, plain, PLAIN, WORDS, coursePlain, chessLog, saveChessLog, addLesson, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -712,6 +714,7 @@ const PHQ = (() => {
 .cq{margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:12px;background:rgba(124,196,255,.08);border:1px solid rgba(124,196,255,.22);font-size:12.5px;font-weight:700;color:#dfe8f6;max-width:420px}
 .cqs{display:inline-flex;align-items:center;gap:2px}.cqs button{width:28px;height:28px;border-radius:8px;border:0;background:rgba(255,255,255,.08);color:#fff;font:800 15px Manrope,sans-serif;cursor:pointer}.cqs b{min-width:30px;text-align:center}
 .btn.sm2{padding:6px 10px;font-size:12px}
+.wrv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.wrv div{padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);display:flex;flex-direction:column;gap:2px}.wrv b{font-size:22px;line-height:1}.wrv span{font-size:11.5px;color:var(--mute);font-weight:700}
 /* ---------- Settings panes ---------- */
 .snav{display:flex;justify-content:center;margin:-2px 0 8px}
 .snav .seg button{display:inline-flex;align-items:center;gap:6px}.snav .seg .ic{width:14px;height:14px}
@@ -985,12 +988,13 @@ function drawNow() {
   card.innerHTML = `<div class="nhead"><span class="live"><span class="dot"></span>${N.sleep ? "Rest now" : "Right now"} · ${esc(c.n)}</span><span class="chip" style="--k:${c.c}">${icon("clock")} ${hhmm(x.s)} – ${hhmm(x.e)}</span></div>
     <div class="nbody"><div class="ntxt">${tickable(x) && !N.sleep && !ST(x) && settings().nudge && N.m - x.s >= settings().nudge ? `<div class="nudge">${icon("bell")} ${Math.round(N.m - x.s)} min in. Did you start? Tap I started.</div>` : ""}<h2>${esc(x.title)}</h2><div class="ns">${esc(x.sub)}</div>${x.cat === "bible" && !N.sleep ? (() => { const v = PHQ.verse(clock(), parseInt(x.tag) || 1); return `<blockquote class="vs">“${esc(v[0])}”<cite>${esc(v[1])} · KJV</cite></blockquote>`; })() : `<ul>${x.what.slice(0, x.cat === "chess" ? 2 : 3).map(w => `<li>${icon("check")}<span>${esc(w)}</span></li>`).join("")}</ul>`}${N.sleep ? "" : chessQuick(x)}</div>
     <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/><circle class="arc" cx="60" cy="60" r="${R}" fill="none" stroke="${c.c}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.6s var(--ease);filter:drop-shadow(0 0 6px ${c.c})"/></svg><div class="rt"><b>${leftTxt}</b><span>left</span></div></div></div>
-    <div class="nfoot">${tickable(x) && !N.sleep && !N.L.rest ? `<span class="ci-row" id="nowci">${ciButtons(x)}</span>` : ""}${N.sleep || !tickable(x) || ST(x) === "done" || ST(x) === "skipped" ? "" : `<button class="btn ghost" id="gofocus">${icon("clock")} Timer</button>`}${x.cat === "free" && !N.sleep ? `<button class="btn" id="gosur">${icon("spark")} Surprise me</button>` : ""}<button class="btn ghost" id="godet">${icon("info")} Steps${x.links.length ? " + links" : ""}</button><span class="mute">${N.sleep ? "Wake at " + N.L.S.wake : N.L.rest ? "No tracking today" : score(clock()).done + " of " + score(clock()).total + " done today"}</span></div>`;
+    <div class="nfoot">${tickable(x) && !N.sleep && !N.L.rest ? `<span class="ci-row" id="nowci">${ciButtons(x)}</span>` : ""}${N.sleep || !tickable(x) || ST(x) === "done" || ST(x) === "skipped" ? "" : `<button class="btn ghost" id="gofocus">${icon("clock")} Timer</button>`}${N.L.rest && !N.sleep ? `<button class="btn" id="gorev">${icon("trophy")} My week in review</button>` : ""}${x.cat === "free" && !N.sleep ? `<button class="btn ${N.L.rest ? "ghost" : ""}" id="gosur">${icon("spark")} Surprise me</button>` : ""}<button class="btn ghost" id="godet">${icon("info")} Steps${x.links.length ? " + links" : ""}</button><span class="mute">${N.sleep ? "Wake at " + N.L.S.wake : N.L.rest ? "No tracking today" : score(clock()).done + " of " + score(clock()).total + " done today"}</span></div>`;
   PHQ.later(() => { const a = card.querySelector(".arc"); if (a) a.style.strokeDashoffset = L * (1 - frac); });
   $("#godet").onclick = () => openBlock(x, c.c);
   const nc = $("#nowci"); if (nc) wireCI(nc, x);
   const gs = $("#gosur"); if (gs) gs.onclick = e => surprise(e);
   if (!N.sleep) wireQuick(x);
+  const gr = $("#gorev"); if (gr) gr.onclick = () => weekReview();
   const gf = $("#gofocus"); if (gf) gf.onclick = () => { window.PHQgo(5); };
   const nxt = (el, b, lbl) => { if (!b) { el.innerHTML = ""; return; } const cc = C(b), inMin = (b.s - N.m + (N.sleep && N.m > b.s ? 1440 : 0));
     el.style.setProperty("--k", cc.c); el.innerHTML = `<span class="ibox" style="--k:${cc.c}">${icon(cc.i)}</span><div><div class="k">${lbl}</div><b>${esc(b.title)}</b><div class="sub">${esc(b.sub)}</div></div><div class="when"><b>${inMin > 0 ? "in " + durShort(inMin) : "now"}</b><br>at ${hhmm(b.s)}</div>`;
@@ -1084,6 +1088,12 @@ let MI = 0; const pick = a => a[(MI++ + new Date().getHours()) % a.length];
 function fill(s, o) { return s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? ""); }
 let LAST = null;
 function say(txt, mood) { LAST = { txt, mood, t: Date.now() }; const b = $("#bubble"), o = $("#orb"); if (!b) return; b.classList.remove("swap"); void b.offsetWidth; b.textContent = txt; b.classList.add("swap"); if (mood) { o.className = "orb " + mood + " pop"; setTimeout(() => o.classList.remove("pop"), 700); } }
+function planLine(n) {
+  const L = n.L, c = chess(clock()), gym = L.find(x => x.cat === "gym"), cl = L.filter(x => x.cat === "claude").length, first = L.find(y => tickable(y) && y.e > n.m);
+  const bits = [cl ? cl + " Claude session" + (cl > 1 ? "s" : "") : "", gym ? "gym at " + hhmm(gym.s) : "", c.w ? c.puzzle.toLowerCase() + " puzzles" : "", c.w ? c.course + " on Chessable" : "", c.w ? c.fmt + " tonight" : ""].filter(Boolean);
+  const hi = { coach: "Morning. The plan:", hype: "GOOD MORNING! 🔥 Today:", kind: "Good morning! Today:" }[BUD().tone] || "Good morning! Today:";
+  return `${hi} ${bits.join(", ")}. First up: ${first ? first.title.toLowerCase() + " at " + hhmm(first.s) : "rest"}.`;
+}
 function mood() {
   const n = now(clock()), sc = score(clock()), past = sc.T ? sc.T.filter(x => x.e <= n.m && !(sc.G || {})[x.id]) : [];
   const nx = n.L.slice(Math.max(0, n.i)).find(y => tickable(y) && !(sc.D || []).includes(y.id));
@@ -1092,11 +1102,12 @@ function mood() {
   if (n.sleep) { const t = n.NL && n.NL.find(tickable); o.next = t ? t.title.toLowerCase() : "a fresh start"; return ["sleepy", "#8a8ff0", fill(pick(M("night")), o)]; }
   if (sc.total && sc.done === sc.total) return ["wow", "#a6ef7f", pick(M("full"))];
   if (n.cur.cat === "free") return ["", "#c7b8ff", fill(pick(M("play")), o)];
+  if (sc.done === 0 && !Object.keys(sc.G || {}).length && n.m < n.L.wake + 20) return ["", "#8be9d6", planLine(n)];
   const cb = n.cur, cs = (sc.G || {})[cb.id];
   if (tickable(cb) && !cs && settings().nudge && n.m - cb.s >= settings().nudge) return ["meh", "#ffb86b", fill(pick(M("notstarted")), { cur: cb.title, ago: Math.round(n.m - cb.s) })];
   if (tickable(cb) && cs && cs.s === "started") return ["", "#7cc4ff", fill(pick(M("going")), { cur: cb.title })];
   if (past.length >= 2) return ["meh", "#ffb86b", fill(pick(M("behind")), o)];
-  if (sc.done === 0 && n.m < n.L.wake + 120) return ["", "#8be9d6", fill(pick(M("morning")), o)];
+  if (sc.done === 0 && n.m < n.L.wake + 120) return ["", "#8be9d6", planLine(n)];
   return ["", "#8be9d6", fill(pick(M("track")), o)];
 }
 function drawBuddy() {
@@ -1166,6 +1177,26 @@ function drawWins() {
     $("#rwsave").onclick = () => { const X2 = PHQ.extra(); X2.rewards[i].t = $("#rwin").value.trim() || r.t; PHQ.saveExtra(X2); $(".veil").classList.remove("on"); drawWins(); }; });
 }
 
+
+/* ---------- Sunday: your week in review ---------- */
+function weekReview(ref) {
+  const base = weekStart(ref || clock()), days = [0, 1, 2, 3, 4, 5].map(i => addDays(base, i)), CL = PHQ.chessLog(), CN = { claude: "Claude sessions", poppy: "Poppy AI sessions", bible: "Bible readings", gym: "Gym sessions", chess: "Chess blocks" };
+  let done = 0, total = 0, skip = 0, best = null, bestF = -1; const cat = {}, why = {};
+  days.forEach(d => { const sc = score(d); if (sc.rest || !sc.T) return; done += sc.done; total += sc.total; skip += sc.skipped;
+    sc.T.forEach(x => { const g = (sc.G || {})[x.id]; if (g && g.s === "done") cat[x.cat] = (cat[x.cat] || 0) + 1; if (g && g.s === "skipped" && g.r) why[g.r] = (why[g.r] || 0) + 1; });
+    if (sc.frac > bestF && sc.done) { bestF = sc.frac; best = d; } });
+  const keys = days.map(PHQ.dkey), cd = keys.map(k => CL.days[k] || {}), pz = cd.reduce((a, v) => a + (v.pz || 0), 0), les = cd.reduce((a, v) => a + (v.les || 0), 0), notes = cd.filter(v => v.lesson).length, rt = cd.filter(v => v.rating).map(v => v.rating);
+  const pct = total ? Math.round(done / total * 100) : 0, top = Object.entries(why).sort((a, b) => b[1] - a[1])[0], st = stats();
+  const nextFmt = chess(addDays(base, 7)).fmt;
+  const line = !done ? "No check-ins this week. That's OK. Monday is a fresh start: tap I started on your first block." : pct >= 90 ? "What a week! You showed up almost every time. Keep this exact rhythm." : pct >= PHQ.GOOD * 100 ? "Strong week. You hit your goal. Pick one thing to do a little better next week." : "You got some good work in. Next week, aim for one more block a day than this week.";
+  sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#f3d27a">${icon("trophy")}</span><div><div class="sh-k">Your week in review · Mon to Sat</div><h3>${done} of ${total} blocks done · ${pct}%</h3></div></div>
+    <p class="sub" style="margin-top:8px;font-size:14px;line-height:1.5">${esc(BUD().name)}: ${esc(line)}</p>
+    <div class="wrv">${Object.keys(CN).map(k => `<div><b style="color:${CAT[k].c}">${cat[k] || 0}</b><span>${CN[k]}</span></div>`).join("")}<div><b style="color:#ffb86b">${skip}</b><span>skipped${top ? " · mostly " + esc(top[0].toLowerCase()) : ""}</span></div></div>
+    <div class="k" style="margin-top:12px">Chess this week</div>
+    <ul class="sh-list" style="margin-top:6px"><li>${icon("bolt")}<span>${pz} puzzles right</span></li><li>${icon("book")}<span>${les} Chessable lesson${les === 1 ? "" : "s"} done</span></li><li>${icon("knight")}<span>${rt.length ? "Rating " + rt[0] + " → " + rt[rt.length - 1] + (rt.length > 1 ? " (" + (rt[rt.length - 1] - rt[0] >= 0 ? "+" : "") + (rt[rt.length - 1] - rt[0]) + ")" : "") : "No rating written yet. Write it in My progress after your games."}</span></li><li>${icon("check")}<span>${notes} lesson${notes === 1 ? "" : "s"} written down</span></li></ul>
+    <p class="sub" style="margin-top:10px">${best ? "Best day: <b style='color:#fff'>" + PHQ.DOW[best.getDay()] + "</b> · " : ""}Days in a row: <b style="color:#fff">${st.streak}</b> · Next week's games: <b style="color:#a3d4ff">${esc(nextFmt)}</b> (${esc(PHQ.fmtInfo(nextFmt).short)})</p>`, "#f3d27a");
+}
+
 /* quick chess counters right on the Now card */
 function chessQuick(x) { if (x.cat !== "chess" || !x.chess || x.chess.w === 0) return "";
   const L = PHQ.chessLog(), k = PHQ.dkey(clock());
@@ -1174,7 +1205,7 @@ function chessQuick(x) { if (x.cat !== "chess" || !x.chess || x.chess.w === 0) r
   return ""; }
 function wireQuick(x) { const k = PHQ.dkey(clock());
   const p = $("#cqp"); if (p) p.onclick = e => { const b = e.target.closest("button"); if (!b) return; const L = PHQ.chessLog(), D = L.days[k] || {}; D.pz = Math.max(0, (D.pz || 0) + (b.dataset.a === "+" ? 1 : -1)); D.fmt = x.chess.fmt; L.days[k] = D; PHQ.saveChessLog(L); $("#cqp b").textContent = D.pz; if (b.dataset.a === "+") burst(e.clientX, e.clientY); };
-  const q = $("#cqc"); if (q) q.onclick = e => { const L = PHQ.chessLog(); L.courses[x.chess.course] = (L.courses[x.chess.course] || 0) + 1; PHQ.saveChessLog(L); burst(e.clientX, e.clientY); say("Lesson done! " + x.chess.course + " is getting stronger.", "joy"); drawNow(); }; }
+  const q = $("#cqc"); if (q) q.onclick = e => { PHQ.addLesson(x.chess.course, clock(), 1); burst(e.clientX, e.clientY); say("Lesson done! " + x.chess.course + " is getting stronger.", "joy"); drawNow(); }; }
 
 /* =================== v3: make it yours + more fun =================== */
 const BUD = () => settings().buddy || { name: "Sunny", tone: "kind" };
@@ -1205,6 +1236,9 @@ function history() { const A = JSON.parse(localStorage.getItem("phq-done-v1") ||
     sc.T.forEach(x => { const g = (sc.G || {})[x.id]; if (!g) return; if (g.s === "done") { H.any++; H.cat[x.cat] = (H.cat[x.cat] || 0) + 1; } if (g.s === "skipped" && g.r) H.skipsR++; if (g.started && toMin(g.started) <= x.s + 10) H.early++; });
     if (sc.total && sc.done === sc.total) H.full++; });
   Object.values(X.days || {}).forEach(v => { if ((v.water || 0) >= 8) H.water8++; if (v.note) H.notes++; });
+  const CL = PHQ.chessLog(); H.pz = 0; H.les = Object.values(CL.courses || {}).reduce((a, v) => a + v, 0); H.wrote = 0; H.rRun = 0;
+  Object.values(CL.days).forEach(v => { H.pz += v.pz || 0; if (v.lesson) H.wrote++; });
+  { let run = 0; for (let k = 0, d = clock(); k < 200; k++, d = addDays(d, -1)) { if (PHQ.isRest(d)) continue; const v = CL.days[PHQ.dkey(d)]; if (v && v.rating) { run++; H.rRun = Math.max(H.rRun, run); } else if (k > 0) run = 0; } }
   return H; }
 const BADGES = [
   ["First step", "spark", "#8be9d6", "Check in your first block.", H => [H.any, 1]],
@@ -1219,6 +1253,10 @@ const BADGES = [
   ["Chess grinder", "knight", "#7cc4ff", "Finish 30 chess blocks.", H => [H.cat.chess || 0, 30]],
   ["Iron", "dumbbell", "#a6ef7f", "Finish 20 gym sessions.", H => [H.cat.gym || 0, 20]],
   ["Hydrated", "drop", "#7cc4ff", "Drink 8 glasses on 5 days.", H => [H.water8, 5]],
+  ["Rating tracker", "target", "#a3d4ff", "Write your chess rating 5 days in a row (Sundays don't count).", H => [H.rRun, 5]],
+  ["Course climber", "book", "#ffd59a", "Finish 10 Chessable lessons.", H => [H.les, 10]],
+  ["Puzzle hunter", "bolt", "#7cc4ff", "Get 100 puzzles right.", H => [H.pz, 100]],
+  ["Thinker", "check", "#c7b8ff", "Write down 10 chess lessons.", H => [H.wrote, 10]],
 ];
 const QUESTS = [
   ["Early start", "Tap I started on your first block within 10 min of its time.", (sc, d) => { const f = (sc.T || [])[0], g = f && (sc.G || {})[f.id]; return [g && g.started && toMin(g.started) <= f.s + 10 ? 1 : 0, 1]; }],
