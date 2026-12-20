@@ -128,6 +128,8 @@ const PHQ = (() => {
     chess:  { n: "Chess",        c: "#7cc4ff", i: "knight" },
     gym:    { n: "Gym",          c: "#a6ef7f", i: "dumbbell" },
     meal:   { n: "Meal",         c: "#6fe3c5", i: "bowl" },
+    trip:   { n: "Travel",       c: "#8fcf9e", i: "out" },
+    wash:   { n: "Shower",       c: "#7cc4ff", i: "drop" },
     rest:   { n: "Break",        c: "#9aa3b8", i: "cup" },
     free:   { n: "Play time",    c: "#c7b8ff", i: "game" },
     custom: { n: "Your block",   c: "#ffd59a", i: "target" },
@@ -191,18 +193,28 @@ const PHQ = (() => {
     "Puzzle Storm": "Solve as many easy puzzles as you can in 3 minutes.",
     "Speed: Puzzle Storm": "Solve as many easy puzzles as you can in 3 minutes.",
     "Puzzle Streak": "Puzzles get harder and harder. One mistake ends the run.",
-    "Sicilian Defense": "A way to start the game when you play Black. If White moves the king's pawn 2 squares (e4), you move your c-pawn 2 squares (c5).",
-    "Positional study": "Learning to put your pieces on good squares and make slow, smart plans, not only attack.",
-    "Pawn structures": "How the pawns are set up. They show where your pieces belong and which plan to follow.",
     "Your own games": "Look back at the games you played this week and learn from them.",
   };
   const plain = n => PLAIN[n] || "";
+  /* Chessable courses: each one teaches one topic, step by step */
+  const COURSE = {
+    "Sicilian Defense": "A course that teaches you the Sicilian Defense: a way to start the game when you play Black. When White's first move is e4, you answer c5.",
+    "Positional study": "A course that teaches you positional chess: how to put your pieces on good squares and make slow, smart plans.",
+    "Pawn structures": "A course that teaches you pawn structures: how the pawns are set up, and which plan to follow because of it.",
+    "Endgames": "A course that teaches you endgames: how to win (or save) the game when only a few pieces are left.",
+    "Your own games": "No course on Sunday. Look back at your own games from the week instead.",
+  };
+  const coursePlain = n => COURSE[n] || `A course that teaches you ${n}, one short lesson at a time.`;
+  /* chess log: puzzles right, rating, lesson, per day + lessons done per course */
+  const CKEY = "phq-chess-v1";
+  const chessLog = () => { try { const v = JSON.parse(localStorage.getItem(CKEY)); if (v && v.days) return { courses: {}, ...v }; } catch (e) { } return { days: {}, courses: {} }; };
+  const saveChessLog = v => localStorage.setItem(CKEY, JSON.stringify(v));
   const WORDS = [
     ["Puzzle", "A position with one best move. Your job is to find it."],
     ["Lichess", "A free chess website. You play games and do puzzles there."],
     ["Chess.com", "Another big chess website for playing games."],
-    ["Chessable", "A website with chess courses. You learn with short lessons."],
-    ["Drills", "Short practice questions in a Chessable course: play the right move from memory."],
+    ["Chessable", "A website where you study chess with courses. Each course teaches one topic, like your Sicilian Defense course."],
+    ["Lesson", "One short part of a Chessable course. It shows you an idea, then asks you to play the right moves."],
     ["Engine", "A computer program that shows the best moves. Use it after the game, never during."],
     ["Analysis", "Replaying your game afterwards to find where you went wrong."],
     ["Rating", "Your chess score. It goes up when you win and down when you lose."],
@@ -212,7 +224,7 @@ const PHQ = (() => {
     ["Opening", "The first moves of a game, when you bring your pieces out."],
     ["Endgame", "The end of a game, when only a few pieces are left."],
     ["Checkmate", "The king is attacked and can't escape. Whoever does it wins."],
-    ["Sicilian Defense", "Your opening as Black: when White plays e4, you answer c5."],
+    ["Sicilian Defense", "An opening for Black: when White plays e4, you answer c5. You learn it in your Chessable course."],
     ["Positional play", "Slow, smart chess: good squares for your pieces and a clear plan."],
   ];
   /* time formats in plain English: "3+0" = 3 minutes each, 0 seconds added per move */
@@ -273,7 +285,7 @@ const PHQ = (() => {
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
   const DEFAULT = {
-    v: 2, wake: "06:00", bed: "23:00", brk: 15, rest: [0], goal: 80, theme: "aurora", sound: 1, nudge: 10,
+    v: 3, wake: "06:00", bed: "23:00", brk: 15, rest: [0], goal: 80, theme: "aurora", sound: 1, nudge: 10,
     buddy: { name: "Sunny", tone: "kind" },
     reasons: ["Tired", "Busy", "Moved it", "Not feeling well", "Forgot"],
     ideas: ["Play a video game", "Call or visit a friend", "Go for a walk outside", "Watch an episode of something", "Play a fun chess variant", "Take a power nap", "Cook something new", "Play football or shoot hoops", "Listen to music, eyes closed", "Board game or cards with family"],
@@ -284,7 +296,10 @@ const PHQ = (() => {
       { id: "bf", cat: "meal", name: "Breakfast", min: 30, on: 1 },
       { id: "c1", cat: "claude", name: "Claude study", min: 120, on: 1 },
       { id: "b2", cat: "bible", name: "Bible reading", min: 30, on: 1 },
+      { id: "g1", cat: "trip", name: "Travel to the gym", min: 15, on: 1 },
       { id: "gy", cat: "gym", name: "Gym", min: 60, on: 1 },
+      { id: "g2", cat: "trip", name: "Travel home", min: 15, on: 1 },
+      { id: "g3", cat: "wash", name: "Shower", min: 15, on: 1 },
       { id: "cp", cat: "chess", name: "Chess puzzles", min: 60, on: 1, kind: "puzzles" },
       { id: "lu", cat: "meal", name: "Lunch", min: 45, on: 1 },
       { id: "lb", cat: "free", name: "Play time", min: 60, on: 1 },
@@ -299,7 +314,8 @@ const PHQ = (() => {
   };
   const SKEY = "phq-settings-v1";
   const clone = o => JSON.parse(JSON.stringify(o));
-  function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { for (const k in DEFAULT) if (s[k] === undefined) s[k] = clone(DEFAULT[k]); if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; } return s; } } catch (e) { } return clone(DEFAULT); }
+  function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { for (const k in DEFAULT) if (s[k] === undefined) s[k] = clone(DEFAULT[k]); if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; }
+      if (s.v === 2) { const gi = s.blocks.findIndex(b => b.id === "gy"); if (gi >= 0 && !s.blocks.some(b => b.id === "g1")) { const D = Object.fromEntries(DEFAULT.blocks.map(b => [b.id, b])); s.blocks.splice(gi + 1, 0, clone(D.g2), clone(D.g3)); s.blocks.splice(gi, 0, clone(D.g1)); } s.v = 3; } return s; } } catch (e) { } return clone(DEFAULT); }
   function saveSettings(s) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { } }
   function resetSettings() { try { localStorage.removeItem(SKEY); } catch (e) { } }
   const isDefault = () => { try { return !localStorage.getItem(SKEY); } catch (e) { return true; } };
@@ -309,13 +325,15 @@ const PHQ = (() => {
   function info0(b, d, nth, of) {
     const ch = chess(d);
     switch (b.cat) {
+      case "trip": return { sub: b.min + " min · on the way", what: [/home/i.test(b.name) ? "Head home. Drink water on the way." : "Pack: water, towel, clean clothes for after.", "No phone scrolling while walking or driving."], links: [] };
+      case "wash": return { sub: b.min + " min · fresh after the gym", what: ["Shower and change into clean clothes.", "Drink a glass of water, then you're ready for chess."], links: [] };
       case "bible": return { sub: "Reading " + nth + " of " + of + " · " + b.min + " min", what: ["Read slowly. Pick one line to keep.", "Pray for a few minutes when you finish."], links: [["Open the Bible", "https://www.bible.com"]] };
       case "claude": return { sub: "Session " + nth + " of " + of + " · " + dur(b.min), what: ["Learn Claude, Claude Code and AI tools.", "Phone in another room. Use the Focus timer.", "Last 10 min: write down what you learned."], links: [["Claude docs", "https://docs.claude.com"], ["Claude Code docs", "https://code.claude.com/docs"], ["Anthropic courses", "https://www.anthropic.com/learn"]] };
       case "poppy": return { sub: dur(b.min) + " of study", what: ["Learn and practise Poppy AI.", "Save one thing you can use this week."], links: [["Open Poppy AI", "https://getpoppy.ai"]] };
       case "gym": return { sub: dur(b.min) + (b.min >= 60 ? " or more" : ""), what: ["Warm up first, then train.", "Drink water. Stretch at the end."], links: [] };
       case "chess": return b.kind === "games"
         ? { sub: ch.games, what: ["Play for 40 min: " + ch.fmt + " games only (" + fmtInfo(ch.fmt).short + "), about " + fmtInfo(ch.fmt).games + " games.", "Then 20 min looking back: replay your games and find where you went wrong.", ch.how, "Then turn on the computer check (on Lichess: Request a computer analysis) and write down one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
-        : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles on Lichess: " + ch.puzzle + ". " + plain(ch.puzzle), ch.w === 0 ? "Look back at your games from this week." : "Chessable: open your " + ch.course + " course and do today's lesson.", "Write down how many puzzles you got right."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
+        : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles on Lichess: " + ch.puzzle + ". " + plain(ch.puzzle), ch.w === 0 ? "Look back at your games from this week." : "Chessable: study your " + ch.course + " course. Do one lesson.", "Write down how many puzzles you got right."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
       case "meal": return { sub: dur(b.min), what: ["Away from the desk. Phone down."], links: [] };
       case "free": return { sub: dur(b.min) + " · games, friends, anything", what: ["Play a game, see friends, nap, walk. Anything that is not work.", "This is part of the plan, not a gap in it."], links: [] };
       default: return { sub: dur(b.min), what: [b.note || "Your own block."], links: [] };
@@ -338,7 +356,7 @@ const PHQ = (() => {
       L.push({ s: t, e: t + b.min, cat: b.cat, id: b.id, title: b.name, sub: I.sub, what: I.what, links: I.links, chess: I.chess, tag: tot[b.cat] > 1 ? cnt[b.cat] + " of " + tot[b.cat] : "" });
       t += b.min;
       const nx = on[i + 1];
-      const calm = c => c === "meal" || c === "free";
+      const calm = c => ["meal", "free", "trip", "wash"].includes(c);
       if (nx && !calm(b.cat) && !calm(nx.cat) && S.brk > 0) { L.push({ s: t, e: t + S.brk, cat: "rest", title: "Break", sub: S.brk + " min · stand up, water", what: ["Stand up, drink water, look away from screens."], links: [], tag: "" }); t += S.brk; }
     });
     const sh = shiftOn(d); if (sh && sh.by) { L.forEach(x => { if (x.s >= sh.from) { x.s += sh.by; x.e += sh.by; } }); if (t > sh.from) t += sh.by; L.late = sh; const at = L.findIndex(x => x.s >= sh.from + sh.by); L.splice(at < 0 ? L.length : at, 0, { s: sh.from, e: sh.from + sh.by, cat: "rest", title: "Catching up", sub: "+" + sh.by + " min · you pushed the day later", what: ["Finish what you were on, then start the next block fresh."], links: [], tag: "" }); }
@@ -367,7 +385,7 @@ const PHQ = (() => {
   const doneOn = d => { const L = logOn(d); return Object.keys(L).filter(k => L[k].s === "done"); };
   function setState(d, id, st, r) { const A = doneAll(), k = dkey(d), L = A[k] || {}; if (!st) delete L[id]; else { const c = clock(); L[id] = { s: st, at: hhmm(c.getHours() * 60 + c.getMinutes()), ...(r ? { r } : {}), ...(L[id] && L[id].started ? { started: L[id].started } : {}) }; if (st === "started") L[id].started = L[id].at; } A[k] = L; try { localStorage.setItem(DKEY, JSON.stringify(A)); } catch (e) { } return L[id]; }
   function toggle(d, id) { const on = stateOf(d, id) !== "done"; setState(d, id, on ? "done" : ""); return on; }
-  const tickable = x => x.id && !["rest", "free", "meal"].includes(x.cat);
+  const tickable = x => x.id && !["rest", "free", "meal", "trip", "wash"].includes(x.cat);
   function score(d, S = settings()) { const L = day(d, S); if (L.rest) return { rest: true, done: 0, total: 0, frac: 0 }; const T = L.filter(tickable), D = doneOn(d), G = logOn(d); const done = T.filter(x => D.includes(x.id)).length, skipped = T.filter(x => (G[x.id] || {}).s === "skipped").length, started = T.filter(x => (G[x.id] || {}).s === "started").length; return { rest: false, done, skipped, started, total: T.length, frac: T.length ? done / T.length : 0, T, D, G }; }
   const goalF = () => (settings().goal || 80) / 100;   // a day counts for the streak at this share of blocks done (Settings)
   function stats(t = clock()) {
@@ -390,8 +408,8 @@ const PHQ = (() => {
   const saveExtra = X => { try { localStorage.setItem(XKEY, JSON.stringify(X)); } catch (e) { } };
   const dayExtra = d => extra().days[dkey(d)] || {};
   function setDayExtra(d, patch) { const X = extra(), k = dkey(d); X.days[k] = { ...(X.days[k] || {}), ...patch }; saveExtra(X); return X.days[k]; }
-  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll(), x: extra() })))); }
-  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) { const src = Array.isArray(v.d[k]) ? Object.fromEntries(v.d[k].map(i => [i, { s: "done" }])) : v.d[k]; A[k] = { ...(A[k] || {}), ...src }; } localStorage.setItem(DKEY, JSON.stringify(A)); } if (v.x) { const X = extra(); X.days = { ...v.x.days, ...X.days }; X.rewards = v.x.rewards || X.rewards; saveExtra(X); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
+  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll(), x: extra(), c: chessLog() })))); }
+  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) { const src = Array.isArray(v.d[k]) ? Object.fromEntries(v.d[k].map(i => [i, { s: "done" }])) : v.d[k]; A[k] = { ...(A[k] || {}), ...src }; } localStorage.setItem(DKEY, JSON.stringify(A)); } if (v.c) { const C = chessLog(); C.days = { ...v.c.days, ...C.days }; for (const k in v.c.courses || {}) C.courses[k] = Math.max(C.courses[k] || 0, v.c.courses[k]); saveChessLog(C); } if (v.x) { const X = extra(); X.days = { ...v.x.days, ...X.days }; X.rewards = v.x.rewards || X.rewards; saveExtra(X); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
 
   /* confetti + a soft pop: the little reward when you tick something */
   function burst(x, y, big) {
@@ -472,7 +490,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, fmtInfo, plain, PLAIN, WORDS, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, fmtInfo, plain, PLAIN, WORDS, coursePlain, chessLog, saveChessLog, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -565,7 +583,7 @@ const PHQ = (() => {
 (() => {
 const { $, $$, icon, CAT, day, hhmm, dur, durShort, clock, sheet, blockSheet, esc, settings, toMin } = PHQ;
 document.querySelectorAll("section").forEach(s => s.innerHTML = s.innerHTML.replace(/__I_(\w+)__/g, (_, k) => icon(k)));
-const ORDER = ["claude", "poppy", "chess", "bible", "gym", "custom", "free", "meal", "rest", "sleep"];
+const ORDER = ["claude", "poppy", "chess", "bible", "gym", "trip", "wash", "custom", "free", "meal", "rest", "sleep"];
 const NAME = { rest: "Short breaks", meal: "Meals", free: "Play time", sleep: "Sleep", claude: "Claude study", poppy: "Poppy AI study" };
 const workDay = () => { let d = clock(); for (let k = 0; k < 7 && PHQ.isRest(d); k++) d = PHQ.addDays(d, 1); return d; };
 const activeDays = () => 7 - (settings().rest || [0]).length;
@@ -617,7 +635,7 @@ function drawFit() {
     `<b>Time for your life:</b> 1 h of play time after lunch${L.some(x => x.title === "Evening play time") ? ", a free evening" : ""}, and all of Sunday off. To fit them I set 4 Bible readings (the 5th is one tap away in Settings) and lights out at ${S.bed}.`,
     `<b>A ${S.brk}-minute break</b> after every activity. Meals count as breaks, so there is no extra break before or after a meal.`,
     `<b>Claude: 2 sessions of 2 h. Poppy: one 2 h session.</b> Chess: 1 h puzzles in the morning, 1 h games later.`,
-    `<b>Gym: ${gym ? dur(gym.e - gym.s) : "off"}</b>, travel not included (add it in Settings if you need it).`,
+    `<b>Gym: ${gym ? dur(gym.e - gym.s) : "off"}</b>, plus 15 min travel each way and a 15 min shower after.`,
   ].map(x => `<li><span>${x}</span></li>`).join("");
   $("#wat").innerHTML = [
     `<b>Want more time off?</b> Turning off one Bible reading gives 45 min. Poppy 2 h → 1 h 30 gives 30 min. Lights out 30 min later gives 30 min (but sleep drops to ${dur(sleep - 30)}).`,

@@ -128,6 +128,8 @@ const PHQ = (() => {
     chess:  { n: "Chess",        c: "#7cc4ff", i: "knight" },
     gym:    { n: "Gym",          c: "#a6ef7f", i: "dumbbell" },
     meal:   { n: "Meal",         c: "#6fe3c5", i: "bowl" },
+    trip:   { n: "Travel",       c: "#8fcf9e", i: "out" },
+    wash:   { n: "Shower",       c: "#7cc4ff", i: "drop" },
     rest:   { n: "Break",        c: "#9aa3b8", i: "cup" },
     free:   { n: "Play time",    c: "#c7b8ff", i: "game" },
     custom: { n: "Your block",   c: "#ffd59a", i: "target" },
@@ -191,18 +193,28 @@ const PHQ = (() => {
     "Puzzle Storm": "Solve as many easy puzzles as you can in 3 minutes.",
     "Speed: Puzzle Storm": "Solve as many easy puzzles as you can in 3 minutes.",
     "Puzzle Streak": "Puzzles get harder and harder. One mistake ends the run.",
-    "Sicilian Defense": "A way to start the game when you play Black. If White moves the king's pawn 2 squares (e4), you move your c-pawn 2 squares (c5).",
-    "Positional study": "Learning to put your pieces on good squares and make slow, smart plans, not only attack.",
-    "Pawn structures": "How the pawns are set up. They show where your pieces belong and which plan to follow.",
     "Your own games": "Look back at the games you played this week and learn from them.",
   };
   const plain = n => PLAIN[n] || "";
+  /* Chessable courses: each one teaches one topic, step by step */
+  const COURSE = {
+    "Sicilian Defense": "A course that teaches you the Sicilian Defense: a way to start the game when you play Black. When White's first move is e4, you answer c5.",
+    "Positional study": "A course that teaches you positional chess: how to put your pieces on good squares and make slow, smart plans.",
+    "Pawn structures": "A course that teaches you pawn structures: how the pawns are set up, and which plan to follow because of it.",
+    "Endgames": "A course that teaches you endgames: how to win (or save) the game when only a few pieces are left.",
+    "Your own games": "No course on Sunday. Look back at your own games from the week instead.",
+  };
+  const coursePlain = n => COURSE[n] || `A course that teaches you ${n}, one short lesson at a time.`;
+  /* chess log: puzzles right, rating, lesson, per day + lessons done per course */
+  const CKEY = "phq-chess-v1";
+  const chessLog = () => { try { const v = JSON.parse(localStorage.getItem(CKEY)); if (v && v.days) return { courses: {}, ...v }; } catch (e) { } return { days: {}, courses: {} }; };
+  const saveChessLog = v => localStorage.setItem(CKEY, JSON.stringify(v));
   const WORDS = [
     ["Puzzle", "A position with one best move. Your job is to find it."],
     ["Lichess", "A free chess website. You play games and do puzzles there."],
     ["Chess.com", "Another big chess website for playing games."],
-    ["Chessable", "A website with chess courses. You learn with short lessons."],
-    ["Drills", "Short practice questions in a Chessable course: play the right move from memory."],
+    ["Chessable", "A website where you study chess with courses. Each course teaches one topic, like your Sicilian Defense course."],
+    ["Lesson", "One short part of a Chessable course. It shows you an idea, then asks you to play the right moves."],
     ["Engine", "A computer program that shows the best moves. Use it after the game, never during."],
     ["Analysis", "Replaying your game afterwards to find where you went wrong."],
     ["Rating", "Your chess score. It goes up when you win and down when you lose."],
@@ -212,7 +224,7 @@ const PHQ = (() => {
     ["Opening", "The first moves of a game, when you bring your pieces out."],
     ["Endgame", "The end of a game, when only a few pieces are left."],
     ["Checkmate", "The king is attacked and can't escape. Whoever does it wins."],
-    ["Sicilian Defense", "Your opening as Black: when White plays e4, you answer c5."],
+    ["Sicilian Defense", "An opening for Black: when White plays e4, you answer c5. You learn it in your Chessable course."],
     ["Positional play", "Slow, smart chess: good squares for your pieces and a clear plan."],
   ];
   /* time formats in plain English: "3+0" = 3 minutes each, 0 seconds added per move */
@@ -273,7 +285,7 @@ const PHQ = (() => {
 
   /* ---------- settings: the owner can change every time and length (saved on this device) ---------- */
   const DEFAULT = {
-    v: 2, wake: "06:00", bed: "23:00", brk: 15, rest: [0], goal: 80, theme: "aurora", sound: 1, nudge: 10,
+    v: 3, wake: "06:00", bed: "23:00", brk: 15, rest: [0], goal: 80, theme: "aurora", sound: 1, nudge: 10,
     buddy: { name: "Sunny", tone: "kind" },
     reasons: ["Tired", "Busy", "Moved it", "Not feeling well", "Forgot"],
     ideas: ["Play a video game", "Call or visit a friend", "Go for a walk outside", "Watch an episode of something", "Play a fun chess variant", "Take a power nap", "Cook something new", "Play football or shoot hoops", "Listen to music, eyes closed", "Board game or cards with family"],
@@ -284,7 +296,10 @@ const PHQ = (() => {
       { id: "bf", cat: "meal", name: "Breakfast", min: 30, on: 1 },
       { id: "c1", cat: "claude", name: "Claude study", min: 120, on: 1 },
       { id: "b2", cat: "bible", name: "Bible reading", min: 30, on: 1 },
+      { id: "g1", cat: "trip", name: "Travel to the gym", min: 15, on: 1 },
       { id: "gy", cat: "gym", name: "Gym", min: 60, on: 1 },
+      { id: "g2", cat: "trip", name: "Travel home", min: 15, on: 1 },
+      { id: "g3", cat: "wash", name: "Shower", min: 15, on: 1 },
       { id: "cp", cat: "chess", name: "Chess puzzles", min: 60, on: 1, kind: "puzzles" },
       { id: "lu", cat: "meal", name: "Lunch", min: 45, on: 1 },
       { id: "lb", cat: "free", name: "Play time", min: 60, on: 1 },
@@ -299,7 +314,8 @@ const PHQ = (() => {
   };
   const SKEY = "phq-settings-v1";
   const clone = o => JSON.parse(JSON.stringify(o));
-  function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { for (const k in DEFAULT) if (s[k] === undefined) s[k] = clone(DEFAULT[k]); if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; } return s; } } catch (e) { } return clone(DEFAULT); }
+  function settings() { try { const s = JSON.parse(localStorage.getItem(SKEY)); if (s && s.blocks && s.blocks.length) { for (const k in DEFAULT) if (s[k] === undefined) s[k] = clone(DEFAULT[k]); if (s.v !== 2) { const O = DEFAULT.blocks.map(b => b.id); s.blocks.sort((x, y) => (O.indexOf(x.id) + 1 || 99) - (O.indexOf(y.id) + 1 || 99)); s.v = 2; s.rest = s.rest || [0]; }
+      if (s.v === 2) { const gi = s.blocks.findIndex(b => b.id === "gy"); if (gi >= 0 && !s.blocks.some(b => b.id === "g1")) { const D = Object.fromEntries(DEFAULT.blocks.map(b => [b.id, b])); s.blocks.splice(gi + 1, 0, clone(D.g2), clone(D.g3)); s.blocks.splice(gi, 0, clone(D.g1)); } s.v = 3; } return s; } } catch (e) { } return clone(DEFAULT); }
   function saveSettings(s) { try { localStorage.setItem(SKEY, JSON.stringify(s)); } catch (e) { } }
   function resetSettings() { try { localStorage.removeItem(SKEY); } catch (e) { } }
   const isDefault = () => { try { return !localStorage.getItem(SKEY); } catch (e) { return true; } };
@@ -309,13 +325,15 @@ const PHQ = (() => {
   function info0(b, d, nth, of) {
     const ch = chess(d);
     switch (b.cat) {
+      case "trip": return { sub: b.min + " min · on the way", what: [/home/i.test(b.name) ? "Head home. Drink water on the way." : "Pack: water, towel, clean clothes for after.", "No phone scrolling while walking or driving."], links: [] };
+      case "wash": return { sub: b.min + " min · fresh after the gym", what: ["Shower and change into clean clothes.", "Drink a glass of water, then you're ready for chess."], links: [] };
       case "bible": return { sub: "Reading " + nth + " of " + of + " · " + b.min + " min", what: ["Read slowly. Pick one line to keep.", "Pray for a few minutes when you finish."], links: [["Open the Bible", "https://www.bible.com"]] };
       case "claude": return { sub: "Session " + nth + " of " + of + " · " + dur(b.min), what: ["Learn Claude, Claude Code and AI tools.", "Phone in another room. Use the Focus timer.", "Last 10 min: write down what you learned."], links: [["Claude docs", "https://docs.claude.com"], ["Claude Code docs", "https://code.claude.com/docs"], ["Anthropic courses", "https://www.anthropic.com/learn"]] };
       case "poppy": return { sub: dur(b.min) + " of study", what: ["Learn and practise Poppy AI.", "Save one thing you can use this week."], links: [["Open Poppy AI", "https://getpoppy.ai"]] };
       case "gym": return { sub: dur(b.min) + (b.min >= 60 ? " or more" : ""), what: ["Warm up first, then train.", "Drink water. Stretch at the end."], links: [] };
       case "chess": return b.kind === "games"
         ? { sub: ch.games, what: ["Play for 40 min: " + ch.fmt + " games only (" + fmtInfo(ch.fmt).short + "), about " + fmtInfo(ch.fmt).games + " games.", "Then 20 min looking back: replay your games and find where you went wrong.", ch.how, "Then turn on the computer check (on Lichess: Request a computer analysis) and write down one lesson."], links: [["Play on Lichess", "https://lichess.org"], ["Play on Chess.com", "https://www.chess.com/play/online"]], chess: ch }
-        : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles on Lichess: " + ch.puzzle + ". " + plain(ch.puzzle), ch.w === 0 ? "Look back at your games from this week." : "Chessable: open your " + ch.course + " course and do today's lesson.", "Write down how many puzzles you got right."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
+        : { sub: ch.puzzle + " · " + ch.course, what: ["Puzzles on Lichess: " + ch.puzzle + ". " + plain(ch.puzzle), ch.w === 0 ? "Look back at your games from this week." : "Chessable: study your " + ch.course + " course. Do one lesson.", "Write down how many puzzles you got right."], links: [...ch.links, ["Open Chessable", "https://www.chessable.com"]], chess: ch };
       case "meal": return { sub: dur(b.min), what: ["Away from the desk. Phone down."], links: [] };
       case "free": return { sub: dur(b.min) + " · games, friends, anything", what: ["Play a game, see friends, nap, walk. Anything that is not work.", "This is part of the plan, not a gap in it."], links: [] };
       default: return { sub: dur(b.min), what: [b.note || "Your own block."], links: [] };
@@ -338,7 +356,7 @@ const PHQ = (() => {
       L.push({ s: t, e: t + b.min, cat: b.cat, id: b.id, title: b.name, sub: I.sub, what: I.what, links: I.links, chess: I.chess, tag: tot[b.cat] > 1 ? cnt[b.cat] + " of " + tot[b.cat] : "" });
       t += b.min;
       const nx = on[i + 1];
-      const calm = c => c === "meal" || c === "free";
+      const calm = c => ["meal", "free", "trip", "wash"].includes(c);
       if (nx && !calm(b.cat) && !calm(nx.cat) && S.brk > 0) { L.push({ s: t, e: t + S.brk, cat: "rest", title: "Break", sub: S.brk + " min · stand up, water", what: ["Stand up, drink water, look away from screens."], links: [], tag: "" }); t += S.brk; }
     });
     const sh = shiftOn(d); if (sh && sh.by) { L.forEach(x => { if (x.s >= sh.from) { x.s += sh.by; x.e += sh.by; } }); if (t > sh.from) t += sh.by; L.late = sh; const at = L.findIndex(x => x.s >= sh.from + sh.by); L.splice(at < 0 ? L.length : at, 0, { s: sh.from, e: sh.from + sh.by, cat: "rest", title: "Catching up", sub: "+" + sh.by + " min · you pushed the day later", what: ["Finish what you were on, then start the next block fresh."], links: [], tag: "" }); }
@@ -367,7 +385,7 @@ const PHQ = (() => {
   const doneOn = d => { const L = logOn(d); return Object.keys(L).filter(k => L[k].s === "done"); };
   function setState(d, id, st, r) { const A = doneAll(), k = dkey(d), L = A[k] || {}; if (!st) delete L[id]; else { const c = clock(); L[id] = { s: st, at: hhmm(c.getHours() * 60 + c.getMinutes()), ...(r ? { r } : {}), ...(L[id] && L[id].started ? { started: L[id].started } : {}) }; if (st === "started") L[id].started = L[id].at; } A[k] = L; try { localStorage.setItem(DKEY, JSON.stringify(A)); } catch (e) { } return L[id]; }
   function toggle(d, id) { const on = stateOf(d, id) !== "done"; setState(d, id, on ? "done" : ""); return on; }
-  const tickable = x => x.id && !["rest", "free", "meal"].includes(x.cat);
+  const tickable = x => x.id && !["rest", "free", "meal", "trip", "wash"].includes(x.cat);
   function score(d, S = settings()) { const L = day(d, S); if (L.rest) return { rest: true, done: 0, total: 0, frac: 0 }; const T = L.filter(tickable), D = doneOn(d), G = logOn(d); const done = T.filter(x => D.includes(x.id)).length, skipped = T.filter(x => (G[x.id] || {}).s === "skipped").length, started = T.filter(x => (G[x.id] || {}).s === "started").length; return { rest: false, done, skipped, started, total: T.length, frac: T.length ? done / T.length : 0, T, D, G }; }
   const goalF = () => (settings().goal || 80) / 100;   // a day counts for the streak at this share of blocks done (Settings)
   function stats(t = clock()) {
@@ -390,8 +408,8 @@ const PHQ = (() => {
   const saveExtra = X => { try { localStorage.setItem(XKEY, JSON.stringify(X)); } catch (e) { } };
   const dayExtra = d => extra().days[dkey(d)] || {};
   function setDayExtra(d, patch) { const X = extra(), k = dkey(d); X.days[k] = { ...(X.days[k] || {}), ...patch }; saveExtra(X); return X.days[k]; }
-  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll(), x: extra() })))); }
-  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) { const src = Array.isArray(v.d[k]) ? Object.fromEntries(v.d[k].map(i => [i, { s: "done" }])) : v.d[k]; A[k] = { ...(A[k] || {}), ...src }; } localStorage.setItem(DKEY, JSON.stringify(A)); } if (v.x) { const X = extra(); X.days = { ...v.x.days, ...X.days }; X.rewards = v.x.rewards || X.rewards; saveExtra(X); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
+  function exportCode() { return btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, s: settings(), d: doneAll(), x: extra(), c: chessLog() })))); }
+  function importCode(code) { const v = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (v.s && v.s.blocks) { saveSettings(v.s); if (v.d) { const A = doneAll(); for (const k in v.d) { const src = Array.isArray(v.d[k]) ? Object.fromEntries(v.d[k].map(i => [i, { s: "done" }])) : v.d[k]; A[k] = { ...(A[k] || {}), ...src }; } localStorage.setItem(DKEY, JSON.stringify(A)); } if (v.c) { const C = chessLog(); C.days = { ...v.c.days, ...C.days }; for (const k in v.c.courses || {}) C.courses[k] = Math.max(C.courses[k] || 0, v.c.courses[k]); saveChessLog(C); } if (v.x) { const X = extra(); X.days = { ...v.x.days, ...X.days }; X.rewards = v.x.rewards || X.rewards; saveExtra(X); } return true; } if (v.blocks) { saveSettings(v); return true; } throw 0; }
 
   /* confetti + a soft pop: the little reward when you tick something */
   function burst(x, y, big) {
@@ -472,7 +490,7 @@ const PHQ = (() => {
     R.setProperty("--s1", mood[0]); R.setProperty("--s2", mood[1]); R.setProperty("--sx", mood[2]);
   }
 
-  return { START, fmtInfo, plain, PLAIN, WORDS, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
+  return { START, fmtInfo, plain, PLAIN, WORDS, coursePlain, chessLog, saveChessLog, CAT, icon, P, dayNo, weekAB, DOW, DOW3, MON, fmtDate, toMin, hhmm, dur, durShort, addDays, weekStart, mid, chess, CHESS, LI, day, now, hours, isRest, dkey, shiftOn, setShift, THEMES, applyTheme, VERSES, verse, KEYN, goalF, extra, saveExtra, dayExtra, setDayExtra, doneOn, logOn, stateOf, setState, toggle, tickable, score, stats, exportCode, importCode, burst, get GOOD() { return goalF(); }, settings, saveSettings, resetSettings, isDefault, DEFAULT, clone, $, $$, esc, clock, sheet, blockSheet, countUp, later, sky };
 })();
 </script>
 <style>
@@ -530,6 +548,29 @@ const PHQ = (() => {
 .gwc{padding:11px 13px;display:flex;flex-direction:column;gap:4px;min-height:0;overflow:hidden}
 .gwc b{font-size:14px;color:#a3d4ff}.gwc span{font-size:12.5px;line-height:1.4;color:#c9d0e0}
 @media (max-width:820px){.gw{gap:7px}.gwc{padding:8px 10px}.gwc b{font-size:12.5px}.gwc span{font-size:11.5px;line-height:1.3}}
+.pgz{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:12px;flex:1;min-height:0}
+.pgc{padding:14px;display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden}
+.pgc .k{font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:var(--mute)}
+.pr{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;color:#dfe3ee}
+.st2{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:11px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.st2 button{width:30px;height:30px;border-radius:8px;border:0;background:rgba(255,255,255,.06);color:#fff;font:800 16px Manrope,sans-serif;cursor:pointer;transition:transform .35s var(--spring)}
+.st2 button:active{transform:scale(.88)}.st2 b{min-width:40px;text-align:center;font-size:15px}
+.pin{width:100%;box-sizing:border-box;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#fff;font:600 14px Manrope,sans-serif;padding:9px 11px;outline:none;transition:border-color .3s}
+.pin:focus{border-color:#7cc4ff}.pr .pin{width:110px;text-align:center}
+textarea.pin{flex:1;min-height:56px;resize:none;line-height:1.4}
+.saved{font-size:11.5px;color:#a6ef7f;font-weight:800;opacity:0;transition:opacity .4s}.saved.on{opacity:1}
+.rch{flex:1;min-height:0;position:relative}.rch svg{width:100%;height:100%;display:block;overflow:visible}
+.rbig{display:flex;align-items:baseline;gap:10px}.rbig b{font-size:34px;letter-spacing:-1px;line-height:1}.rbig span{font-size:13px;font-weight:800}
+.emp{flex:1;display:grid;place-items:center;text-align:center;color:var(--mute);font-size:13px;line-height:1.5;padding:0 14px;border:1px dashed rgba(255,255,255,.1);border-radius:14px}
+.crow{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.crow .cn{flex:1;min-width:0;font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crow .cn small{display:block;font-size:11px;color:var(--mute);font-weight:700}
+.cl{display:flex;flex-direction:column;gap:7px;min-height:0}
+.crow .st2 button{width:26px;height:26px;font-size:14px}
+.lsn{display:flex;flex-direction:column;gap:6px;flex:1;min-height:0;overflow:hidden}
+.lsn div{font-size:12.5px;line-height:1.35;color:#c9d0e0;padding-left:10px;border-left:2px solid #7cc4ff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.lsn small{color:#7cc4ff;font-weight:800;margin-right:5px}
+@media (max-width:820px){.pgz{grid-template-columns:1fr 1fr}.pgc#pgk{grid-column:1/3;flex-direction:row;flex-wrap:wrap}.pgc#pgk>*{flex:1 1 30%}.pgc#pgk>.cl{flex:2 1 60%;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}.cl .k{grid-column:1/3}.crow{padding:5px 7px}.pgc textarea.pin{min-height:40px}.rbig b{font-size:28px}}
 </style>
 
 <section data-tab="Today" data-desc="Today's two chess hours. Every day has a different puzzle theme, Chessable topic and game format, so it never gets boring.">
@@ -539,6 +580,14 @@ const PHQ = (() => {
       <div class="glass hc rz" style="--d:1" id="h1"></div>
       <div class="glass hc rz" style="--d:2" id="h2"></div>
     </div>
+  </div>
+</section>
+
+<section data-tab="My progress" data-desc="Your chess log: puzzles you got right, your rating, the lessons you learned and your Chessable courses. It saves on this device.">
+  <div class="pgz">
+    <div class="glass pgc rz" id="pgt"></div>
+    <div class="glass pgc rz" style="--d:1" id="pgr"></div>
+    <div class="glass pgc rz" style="--d:2" id="pgk"></div>
   </div>
 </section>
 
@@ -579,16 +628,16 @@ function drawToday() {
   $$("#rib .rb").forEach(r => r.onclick = () => sheet(daySheet(addDays(ws, +r.dataset.i)), "#7cc4ff"));
   const nm = n.getHours() * 60 + n.getMinutes(), live = x => x && nm >= x.s && nm < x.e ? `<span class="chip now" style="--k:#7cc4ff">${icon("bolt")} Now</span>` : "";
   $("#h1").innerHTML = `${live(P)}<div class="top"><span class="ibox">${icon("bolt")}</span><div><div class="k">Hour 1 · Puzzles${P ? " · " + hhmm(P.s) : ""}</div><div class="sub">Week ${c.ab} · ${DOW[n.getDay()]}</div></div></div>
-    <h2>${esc(c.puzzle)}</h2><p class="pl">${esc(PHQ.plain(c.puzzle))}</p><div class="tag"><button class="chip fx" id="crb" style="--k:#7cc4ff">${icon("target")} Chessable: ${esc(c.course)} · what is this?</button></div>
-    <ol><li>Warm up: 5 easy puzzles on Lichess.</li><li>Then puzzles on today's idea, slow and careful.</li><li>${c.w === 0 ? "Sunday: look back at your mistakes from the week." : "Chessable: open your " + esc(c.course) + " course and do today's lesson."}</li><li>Write down how many you got right.</li></ol>
+    <h2>${esc(c.puzzle)}</h2><p class="pl">${esc(PHQ.plain(c.puzzle))}</p><div class="tag"><button class="chip fx" id="crb" style="--k:#7cc4ff">${icon("target")} Chessable course: ${esc(c.course)} · what is this?</button></div>
+    <ol><li>Warm up: 5 easy puzzles on Lichess.</li><li>Then puzzles on today's idea, slow and careful.</li><li>${c.w === 0 ? "Sunday: look back at your mistakes from the week." : "Chessable: study your " + esc(c.course) + " course. Do one lesson."}</li><li>Write how many you got right in My progress.</li></ol>
     <div class="lk">${c.links.map(([nn, u]) => `<a class="lnk" href="${u}" target="_blank" rel="noopener">${esc(nn)} ${icon("out")}</a>`).join("")}<a class="lnk" href="https://www.chessable.com" target="_blank" rel="noopener">Chessable ${icon("out")}</a></div>`;
   $("#h2").style.setProperty("--k", "#a3d4ff");
   $("#h2").innerHTML = `${live(G)}<div class="top"><span class="ibox" style="--k:#a3d4ff">${icon("knight")}</span><div><div class="k" style="color:#a3d4ff">Hour 2 · Games + analysis${G ? " · " + hhmm(G.s) : ""}</div><div class="sub">${esc(c.how)}</div></div></div>
     <h2>${esc(c.games)}</h2>${c.w === 0 ? "" : `<div class="tag"><button class="chip fx" id="fxb" style="--k:#a3d4ff">${icon("clock")} ${esc(PHQ.fmtInfo(c.fmt).short)} · what does this mean?</button></div>`}
-    ${c.w === 0 ? `<ol><li>Fun games, any speed.</li><li>No pressure, it is Sunday.</li></ol>` : `<ol><li>40 min: play ${esc(c.fmt)} games only (about ${PHQ.fmtInfo(c.fmt).games}), phone away. Same format all week.</li><li>20 min looking back: replay your games and find where you went wrong, on your own first.</li><li>Then turn on the computer check and write down one lesson.</li><li>Tick it done in the app. Note your rating (your chess score).</li></ol>`}
+    ${c.w === 0 ? `<ol><li>Fun games, any speed.</li><li>No pressure, it is Sunday.</li></ol>` : `<ol><li>40 min: play ${esc(c.fmt)} games only (about ${PHQ.fmtInfo(c.fmt).games}), phone away. Same format all week.</li><li>20 min looking back: replay your games and find where you went wrong, on your own first.</li><li>Then turn on the computer check and write down one lesson.</li><li>In My progress: write your rating (your chess score) and one lesson.</li></ol>`}
     <div class="lk"><a class="lnk" style="--k:#a3d4ff" href="https://lichess.org" target="_blank" rel="noopener">Lichess ${icon("out")}</a><a class="lnk" style="--k:#a3d4ff" href="https://www.chess.com/play/online" target="_blank" rel="noopener">Chess.com ${icon("out")}</a></div>`;
   const fb = $("#fxb"); if (fb) fb.onclick = () => fmtSheet(c.fmt);
-  const cb = $("#crb"); if (cb) cb.onclick = () => sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#7cc4ff">${icon("target")}</span><div><div class="sh-k">Your Chessable course</div><h3>${esc(c.course)}</h3></div></div><p class="sub" style="margin-top:10px;font-size:14px;line-height:1.5">${esc(PHQ.plain(c.course))}</p><p class="sub" style="margin-top:8px;font-size:14px;line-height:1.5">Chessable is a website with chess courses. Each day you do one short lesson: it shows you an idea, then asks you to play the right move.</p><div class="sh-links"><a class="lnk" href="https://www.chessable.com" target="_blank" rel="noopener">Open Chessable ${icon("out")}</a></div>`, "#7cc4ff");
+  const cb = $("#crb"); if (cb) cb.onclick = () => sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#7cc4ff">${icon("target")}</span><div><div class="sh-k">Your Chessable course</div><h3>${esc(c.course)}</h3></div></div><p class="sub" style="margin-top:10px;font-size:14px;line-height:1.5">${esc(PHQ.coursePlain(c.course))}</p><p class="sub" style="margin-top:8px;font-size:14px;line-height:1.5">Chessable is a website where you study chess. Each course teaches one topic step by step. Today, do one lesson of this course, then tap +1 in My progress.</p><div class="sh-links"><a class="lnk" href="https://www.chessable.com" target="_blank" rel="noopener">Open Chessable ${icon("out")}</a></div>`, "#7cc4ff");
 }
 function fmtSheet(f) { const I = PHQ.fmtInfo(f);
   sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#a3d4ff">${icon("clock")}</span><div><div class="sh-k">This week's format · ${esc(I.kind)}</div><h3>${esc(f)} = ${esc(I.short)}</h3></div></div><ol class="sh-list fxl">${I.long.map(x => `<li><span>${esc(x)}</span></li>`).join("")}</ol>`, "#a3d4ff"); }
@@ -608,9 +657,42 @@ function drawThemes() {
   const T = [["fork", "Forks", "One piece hits two."], ["pin", "Pins", "Freeze a piece in place."], ["quietMove", "Quiet moves", "No check, no capture, still wins."], ["advancedPawn", "Pawn breaks", "Push the pawn at the right time."], ["endgame", "Endgames", "Few pieces, exact moves."], ["rookEndgame", "Rook endgames", "The most common endgame."], ["discoveredAttack", "Discovered attacks", "Move one piece, unleash another."], ["mateIn2", "Mate in 2", "Find the forced mate."], ["mateIn3", "Mate in 3", "A little deeper."], ["defensiveMove", "Defend!", "Find the only move that saves you."], ["storm", "Puzzle Storm", "3 minutes, as many as you can."], ["streak", "Puzzle Streak", "One wrong move and it ends."], ["sacrifice", "Sacrifices", "Give material to win more."], ["skewer", "Skewers", "Attack through a piece."], ["deflection", "Deflection", "Pull a defender away."], ["middlegame", "Middlegame", "Mixed tactics, real games."]];
   $("#thz").innerHTML = T.map(([k, n, s], i) => (s = PHQ.plain(n) || s, 0) || `<a class="glass th tapc rz ${used.has(k) ? "use" : ""}" style="--d:${i * .25}" href="${LI(k)}" target="_blank" rel="noopener">${icon("out")}<b>${n}</b><span>${s}</span></a>`).join("");
 }
-drawToday(); drawWeek(); drawThemes();
+
+/* ---------- My progress ---------- */
+function drawProgress() {
+  const n = clock(), k = PHQ.dkey(n), c = chess(n), L = PHQ.chessLog(), D = L.days[k] || {};
+  const save = patch => { const L2 = PHQ.chessLog(); L2.days[k] = { ...(L2.days[k] || {}), fmt: c.fmt, ...patch }; PHQ.saveChessLog(L2); const s = $("#pgsv"); if (s) { s.classList.add("on"); clearTimeout(save.t); save.t = setTimeout(() => s.classList.remove("on"), 1400); } };
+  $("#pgt").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">Today's chess log</div><span class="saved" id="pgsv">${icon("check")} Saved</span></div>
+    <div class="pr"><span>Puzzles I got right</span><span class="st2" id="pzs"><button data-a="-" aria-label="Less">−</button><b>${D.pz || 0}</b><button data-a="+" aria-label="More">+</button></span></div>
+    <div class="pr"><span>My rating after games<br><small class="mute" style="font-size:11px">Your score on Lichess or Chess.com</small></span><input class="pin" id="rtin" inputmode="numeric" maxlength="4" placeholder="e.g. 1200" value="${D.rating || ""}"></div>
+    <div class="k" style="margin-top:2px">One lesson from today</div><textarea class="pin" id="lsin" maxlength="200" placeholder="e.g. Check if their queen can take my loose pieces before I move.">${esc(D.lesson || "")}</textarea>`;
+  $("#pzs").onclick = e => { const b = e.target.closest("button"); if (!b) return; const v = Math.max(0, Math.min(99, (PHQ.chessLog().days[k] || {}).pz || 0) + (b.dataset.a === "+" ? 1 : -1)); save({ pz: v }); $("#pzs b").textContent = v; if (b.dataset.a === "+" && v % 10 === 0 && v) PHQ.burst(e.clientX, e.clientY); };
+  $("#rtin").onchange = e => { const v = parseInt(e.target.value); save({ rating: v > 0 && v < 4000 ? v : undefined }); drawRating(); };
+  $("#lsin").onchange = e => { save({ lesson: e.target.value.trim() || undefined }); drawCourses(); };
+  drawRating(); drawCourses();
+}
+function drawRating() {
+  const L = PHQ.chessLog(), P = Object.keys(L.days).sort().filter(k => L.days[k].rating).slice(-20).map(k => ({ k, r: L.days[k].rating, f: L.days[k].fmt || "" }));
+  if (!P.length) { $("#pgr").innerHTML = `<div class="k">Your rating</div><div class="emp">After your games hour, write your rating in Today's chess log.<br>Each day adds a dot here, so you can watch yourself get better.</div>`; return; }
+  const last = P[P.length - 1], ch = last.r - P[0].r, lo = Math.min(...P.map(p => p.r)) - 20, hi = Math.max(...P.map(p => p.r)) + 20, W = 300, H = 150;
+  const pts = P.map((p, i) => [P.length === 1 ? W / 2 : i * W / (P.length - 1), H - (p.r - lo) / (hi - lo) * H]);
+  let d = `M${pts[0][0]},${pts[0][1]}`; for (let i = 1; i < pts.length; i++) { const a = pts[i - 2] || pts[i - 1], b = pts[i - 1], q = pts[i], e = pts[i + 1] || q; d += ` C${b[0] + (q[0] - a[0]) / 6},${b[1] + (q[1] - a[1]) / 6} ${q[0] - (e[0] - b[0]) / 6},${q[1] - (e[1] - b[1]) / 6} ${q[0]},${q[1]}`; }
+  $("#pgr").innerHTML = `<div class="k">Your rating</div><div class="rbig"><b>${last.r}</b><span style="color:${ch >= 0 ? "#a6ef7f" : "#ff9e9e"}">${ch >= 0 ? "▲ +" : "▼ "}${ch} since you started</span></div><div class="mute" style="font-size:11.5px">${P.length} day${P.length === 1 ? "" : "s"} logged · last format ${esc(last.f)} · tap a dot</div>
+    <div class="rch"><svg viewBox="-8 -10 316 170" preserveAspectRatio="none"><defs><linearGradient id="rg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--a1);stop-opacity:.35"/><stop offset="1" style="stop-color:var(--a1);stop-opacity:0"/></linearGradient></defs>
+    ${P.length > 1 ? `<path d="${d} L${W},${H} L0,${H} Z" fill="url(#rg)"/><path d="${d}" fill="none" stroke="var(--a1)" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>` : ""}
+    ${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === pts.length - 1 ? 5 : 3.5}" fill="${i === pts.length - 1 ? "#fff" : "var(--a1)"}" data-i="${i}" style="cursor:pointer" vector-effect="non-scaling-stroke"/>`).join("")}</svg></div>`;
+  $$("#pgr circle").forEach(el => el.onclick = () => { const p = P[+el.dataset.i], [y, m, dd] = p.k.split("-").map(Number); sheet(`<div class="sh-k">${PHQ.fmtDate(new Date(y, m - 1, dd))}</div><h3 style="margin-top:4px">Rating ${p.r}</h3><p class="sub" style="margin-top:6px">${esc(p.f)}${L.days[p.k].lesson ? " · Lesson: " + esc(L.days[p.k].lesson) : ""}</p>`, "#7cc4ff"); });
+}
+function drawCourses() {
+  const L = PHQ.chessLog(), S = PHQ.settings(), C = (S.courses && S.courses.length ? S.courses : ["Sicilian Defense", "Positional study", "Pawn structures", "Endgames"]);
+  const les = Object.keys(L.days).sort().reverse().filter(k => L.days[k].lesson).slice(0, 4);
+  $("#pgk").innerHTML = `<div class="cl"><div class="k">Chessable lessons done</div>${C.map((n, i) => `<div class="crow"><span class="cn">${esc(n)}<small>${L.courses[n] || 0} lesson${(L.courses[n] || 0) === 1 ? "" : "s"} done</small></span><span class="st2" data-i="${i}"><button data-a="-" aria-label="One less">−</button><button data-a="+" aria-label="One more">+1</button></span></div>`).join("")}</div>
+    <div style="display:flex;flex-direction:column;gap:7px;min-height:0;flex:1"><div class="k">Lessons you wrote</div>${les.length ? `<div class="lsn">${les.map(k => { const [y, m, dd] = k.split("-").map(Number); return `<div><small>${PHQ.DOW3[new Date(y, m - 1, dd).getDay()]} ${dd}</small>${esc(L.days[k].lesson)}</div>`; }).join("")}</div>` : `<div class="emp">Write one lesson after each games hour. Your last ones show here.</div>`}</div>`;
+  $$("#pgk .st2").forEach(el => el.onclick = e => { const b = e.target.closest("button"); if (!b) return; const n = C[+el.dataset.i], L2 = PHQ.chessLog(); L2.courses[n] = Math.max(0, (L2.courses[n] || 0) + (b.dataset.a === "+" ? 1 : -1)); PHQ.saveChessLog(L2); if (b.dataset.a === "+") PHQ.burst(e.clientX, e.clientY); drawCourses(); });
+}
+drawToday(); drawWeek(); drawThemes(); drawProgress();
 $("#gw").innerHTML = PHQ.WORDS.map(([w, m], i) => `<div class="glass gwc rz" style="--d:${i * .15}"><b>${esc(w)}</b><span>${esc(m)}</span></div>`).join("");
-window.onTab = n => { if (n === "Today") drawToday(); if (n === "The rotation") setTimeout(drawWeek, 20); };
+window.onTab = n => { if (n === "Today") drawToday(); if (n === "My progress") drawProgress(); if (n === "The rotation") setTimeout(drawWeek, 20); };
 window.onResize = () => segPill($("#wab"));
 setInterval(drawToday, 60000);
 })();
