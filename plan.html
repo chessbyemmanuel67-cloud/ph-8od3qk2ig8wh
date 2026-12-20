@@ -163,6 +163,7 @@ const PHQ = (() => {
     xmark: '<path d="M6 6l12 12M18 6L6 18"/>',
     skip: '<path d="M5 5l9 7-9 7V5z"/><path d="M19 5v14"/>',
     game: '<path d="M7.5 8h9a4.5 4.5 0 0 1 4.3 5.8l-1 3.4a2.4 2.4 0 0 1-4.1 1l-1.9-2.2h-3.6l-1.9 2.2a2.4 2.4 0 0 1-4.1-1l-1-3.4A4.5 4.5 0 0 1 7.5 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.1M17.5 13.5h.1"/>',
+    undo: '<path d="M9 7.5H5V3.5"/><path d="M5.4 7.4A7.5 7.5 0 1 1 4.5 12"/>',
     drop: '<path d="M12 3.5s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/>',
     gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v7.5h14v-7.5M12 8.5V20M12 8.5S10.5 4 8 4.6c-2 .5-1.4 3.9 4 3.9zM12 8.5S13.5 4 16 4.6c2 .5 1.4 3.9-4 3.9z"/>',
     trophy: '<path d="M7.5 4.5h9v5a4.5 4.5 0 0 1-9 0v-5zM7.5 6.5H4.5v1.5a3 3 0 0 0 3 3M16.5 6.5h3v1.5a3 3 0 0 1-3 3M12 14v3.5M8.5 20h7M9.5 17.5h5"/>',
@@ -196,8 +197,8 @@ const PHQ = (() => {
               B: ["Your own games", "Sicilian Defense", "Positional study", "Pawn structures", "Endgames", "Pawn structures", "Endgames"] },
     puzzle: { A: [["Puzzle Streak", ["streak"]], ["Forks and pins", ["fork", "pin"]], ["Quiet moves", ["quietMove"]], ["Pawn breaks", ["advancedPawn"]], ["Endgames", ["endgame"]], ["Speed: Puzzle Storm", ["storm"]], ["Mate in 2 and 3", ["mateIn2", "mateIn3"]]],
               B: [["Puzzle Streak", ["streak"]], ["Discovered attacks", ["discoveredAttack"]], ["Quiet moves", ["quietMove"]], ["Pawn breaks", ["advancedPawn"]], ["Rook endgames", ["rookEndgame"]], ["Speed: Puzzle Storm", ["storm"]], ["Defend!", ["defensiveMove"]]] },
-    games: { A: ["Fun games, any speed", "2 rapid games · 15+10", "1 long game · 30+0", "3 rapid games · 10+5", "2 rapid games · 15+10", "Blitz Friday · 6 games of 3+2", "1 long game · 30+0"],
-             B: ["Fun games, any speed", "2 rapid games · 15+10", "1 long game · 30+0", "3 rapid games · 10+5", "2 rapid games + 1 endgame vs computer", "Blitz Friday · 6 games of 3+2", "Theme games from a Sicilian position"] },
+    games: { A: ["Fun games, any speed", "2 rapid games · 10+0", "1 game · 15+10", "3 games · 5+3", "2 rapid games · 10+0", "Blitz Friday · 6 games of 3+2", "1 game · 15+10"],
+             B: ["Fun games, any speed", "2 rapid games · 10+0", "1 game · 15+10", "3 games · 5+3", "1 game · 15+10 + an endgame vs computer", "Blitz Friday · 6 games of 3+2", "2 theme games from a Sicilian position · 10+0"] },
     how: ["Look back at the week: find your 3 worst moves.", "Play the Sicilian as Black.", "Take your time. One good game beats five rushed ones.", "Look at the pawns before every plan.", "Steer into endgames when you are ahead.", "Fast and fun. Then check your 2 worst moves.", "Use today's Chessable idea in the game."],
   };
   const KEYN = { fork: "Forks", pin: "Pins", quietMove: "Quiet moves", advancedPawn: "Pawn breaks", endgame: "Endgames", rookEndgame: "Rook endgames", discoveredAttack: "Discovered attacks", mateIn2: "Mate in 2", mateIn3: "Mate in 3", defensiveMove: "Defend", storm: "Puzzle Storm", streak: "Puzzle Streak" };
@@ -497,13 +498,13 @@ function drawFit() {
   const gym = L.find(x => x.cat === "gym"), lastB = L.filter(x => x.cat === "bible").slice(-1)[0];
   $("#dec").innerHTML = [
     `<b>Same plan Monday to Saturday</b>, just as you said. Only chess changes from day to day. <b>Sunday is chill</b>: no plan, no tracking.`,
-    `<b>Time for your life:</b> 1 h of play time after lunch, a free evening, and all of Sunday off. To fit them I set 4 Bible readings (the 5th is one tap away in Settings) and lights out at ${S.bed}.`,
+    `<b>Time for your life:</b> 1 h of play time after lunch${L.some(x => x.title === "Evening play time") ? ", a free evening" : ""}, and all of Sunday off. To fit them I set 4 Bible readings (the 5th is one tap away in Settings) and lights out at ${S.bed}.`,
     `<b>A ${S.brk}-minute break</b> after every activity. Meals count as breaks, so there is no extra break before or after a meal.`,
     `<b>Claude: 2 sessions of 2 h. Poppy: one 2 h session.</b> Chess: 1 h puzzles in the morning, 1 h games later.`,
     `<b>Gym: ${gym ? dur(gym.e - gym.s) : "off"}</b>, travel not included (add it in Settings if you need it).`,
   ].map(x => `<li><span>${x}</span></li>`).join("");
   $("#wat").innerHTML = [
-    `<b>Want more time off?</b> Turning off one Bible reading gives 45 min. Poppy 2 h → 1 h 30 gives 30 min. Lights out 23:30 gives 30 min (but sleep drops to 6 h 30).`,
+    `<b>Want more time off?</b> Turning off one Bible reading gives 45 min. Poppy 2 h → 1 h 30 gives 30 min. Lights out 30 min later gives 30 min (but sleep drops to ${dur(sleep - 30)}).`,
     `<b>Gym "1 hour or more"</b>: every extra 15 min pushes the rest of the day 15 min later.`,
     `<b>5 Bible readings</b> instead of 4 costs 45 min of your own time.`,
     sleep < 420 ? `<b>Sleep is under 7 h.</b> That will hurt study and gym. Move bedtime or wake time.` : `<b>Sleep is ${dur(sleep)}.</b> Try to keep the same wake time on Sunday too.`,

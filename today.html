@@ -163,6 +163,7 @@ const PHQ = (() => {
     xmark: '<path d="M6 6l12 12M18 6L6 18"/>',
     skip: '<path d="M5 5l9 7-9 7V5z"/><path d="M19 5v14"/>',
     game: '<path d="M7.5 8h9a4.5 4.5 0 0 1 4.3 5.8l-1 3.4a2.4 2.4 0 0 1-4.1 1l-1.9-2.2h-3.6l-1.9 2.2a2.4 2.4 0 0 1-4.1-1l-1-3.4A4.5 4.5 0 0 1 7.5 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 12h.1M17.5 13.5h.1"/>',
+    undo: '<path d="M9 7.5H5V3.5"/><path d="M5.4 7.4A7.5 7.5 0 1 1 4.5 12"/>',
     drop: '<path d="M12 3.5s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/>',
     gift: '<rect x="3.5" y="8.5" width="17" height="4" rx="1"/><path d="M5 12.5v7.5h14v-7.5M12 8.5V20M12 8.5S10.5 4 8 4.6c-2 .5-1.4 3.9 4 3.9zM12 8.5S13.5 4 16 4.6c2 .5 1.4 3.9-4 3.9z"/>',
     trophy: '<path d="M7.5 4.5h9v5a4.5 4.5 0 0 1-9 0v-5zM7.5 6.5H4.5v1.5a3 3 0 0 0 3 3M16.5 6.5h3v1.5a3 3 0 0 1-3 3M12 14v3.5M8.5 20h7M9.5 17.5h5"/>',
@@ -196,8 +197,8 @@ const PHQ = (() => {
               B: ["Your own games", "Sicilian Defense", "Positional study", "Pawn structures", "Endgames", "Pawn structures", "Endgames"] },
     puzzle: { A: [["Puzzle Streak", ["streak"]], ["Forks and pins", ["fork", "pin"]], ["Quiet moves", ["quietMove"]], ["Pawn breaks", ["advancedPawn"]], ["Endgames", ["endgame"]], ["Speed: Puzzle Storm", ["storm"]], ["Mate in 2 and 3", ["mateIn2", "mateIn3"]]],
               B: [["Puzzle Streak", ["streak"]], ["Discovered attacks", ["discoveredAttack"]], ["Quiet moves", ["quietMove"]], ["Pawn breaks", ["advancedPawn"]], ["Rook endgames", ["rookEndgame"]], ["Speed: Puzzle Storm", ["storm"]], ["Defend!", ["defensiveMove"]]] },
-    games: { A: ["Fun games, any speed", "2 rapid games · 15+10", "1 long game · 30+0", "3 rapid games · 10+5", "2 rapid games · 15+10", "Blitz Friday · 6 games of 3+2", "1 long game · 30+0"],
-             B: ["Fun games, any speed", "2 rapid games · 15+10", "1 long game · 30+0", "3 rapid games · 10+5", "2 rapid games + 1 endgame vs computer", "Blitz Friday · 6 games of 3+2", "Theme games from a Sicilian position"] },
+    games: { A: ["Fun games, any speed", "2 rapid games · 10+0", "1 game · 15+10", "3 games · 5+3", "2 rapid games · 10+0", "Blitz Friday · 6 games of 3+2", "1 game · 15+10"],
+             B: ["Fun games, any speed", "2 rapid games · 10+0", "1 game · 15+10", "3 games · 5+3", "1 game · 15+10 + an endgame vs computer", "Blitz Friday · 6 games of 3+2", "2 theme games from a Sicilian position · 10+0"] },
     how: ["Look back at the week: find your 3 worst moves.", "Play the Sicilian as Black.", "Take your time. One good game beats five rushed ones.", "Look at the pawns before every plan.", "Steer into endgames when you are ahead.", "Fast and fun. Then check your 2 worst moves.", "Use today's Chessable idea in the game."],
   };
   const KEYN = { fork: "Forks", pin: "Pins", quietMove: "Quiet moves", advancedPawn: "Pawn breaks", endgame: "Endgames", rookEndgame: "Rook endgames", discoveredAttack: "Discovered attacks", mateIn2: "Mate in 2", mateIn3: "Mate in 3", defensiveMove: "Defend", storm: "Puzzle Storm", streak: "Puzzle Streak" };
@@ -462,6 +463,7 @@ const PHQ = (() => {
 .orb .mouth{position:absolute;left:50%;top:60%;width:24%;height:12%;transform:translateX(-50%);border:3.5px solid #14102a;border-top:0;border-radius:0 0 40px 40px;transition:all .6s var(--spring)}
 .orb.meh .mouth{height:0;border-radius:0;border-bottom-width:3.5px;width:18%}
 .orb.sleepy .eyes i{transform:scaleY(.15);animation:none}
+.orb.joy .mouth{height:16%;width:30%;border-width:4px}
 .orb.wow .mouth{height:22%;width:20%;border-radius:50%;border-top:3.5px solid #14102a}
 .orb.pop{animation:pop .7s var(--spring)}
 @keyframes pop{30%{transform:scale(1.15)}}
@@ -551,8 +553,8 @@ const PHQ = (() => {
 .cnt{display:flex;align-items:center;gap:10px}
 .cnt .lbl{flex:1;min-width:0}.cnt .lbl b{display:block;font-size:13px}.cnt .lbl span{font-size:11px;color:var(--mute)}
 .cnt .ibox{flex:none}
-.glasses{display:flex;gap:3px}
-.glasses i{width:11px;height:20px;border-radius:2px 2px 4px 4px;border:1.5px solid rgba(124,196,255,.5);position:relative;overflow:hidden;cursor:pointer}
+.glasses{display:flex;gap:2px}
+.glasses i{width:16px;height:30px;border-width:6px 3px 2px!important;border-color:transparent!important;box-shadow:inset 0 0 0 1.5px rgba(124,196,255,.5);background-clip:padding-box;border-radius:2px 2px 4px 4px;border:1.5px solid rgba(124,196,255,.5);position:relative;overflow:hidden;cursor:pointer}
 .glasses i.f::after{content:"";position:absolute;inset:30% 0 0;background:#7cc4ff;animation:fillw .6s var(--ease) both}
 @keyframes fillw{from{transform:translateY(100%)}}
 .stp{display:flex;align-items:center;gap:6px}.stp button{width:30px;height:30px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#fff;font-size:16px;font-weight:800;cursor:pointer}
@@ -564,6 +566,9 @@ const PHQ = (() => {
 .rw .ic{width:16px;height:16px;flex:none;color:var(--mute)}
 .rw.open{border-color:rgba(243,210,122,.5);background:linear-gradient(90deg,rgba(243,210,122,.14),rgba(255,158,122,.06))}
 .rw.open .n{background:#f3d27a;color:#1a1206}.rw.open .t{color:#fff}.rw.open .ic{color:#f3d27a}
+
+.dover{display:flex;align-items:center;gap:8px;padding:8px 12px;margin-bottom:8px;border-radius:12px;font-size:12.5px;font-weight:700;color:#ffd1a1;background:rgba(255,138,138,.12);border:1px solid rgba(255,138,138,.4);cursor:pointer}
+.dover .ic{width:15px;height:15px;flex:none}
 /* ---------- Settings ---------- */
 .stz{display:grid;grid-template-columns:300px 1fr;gap:12px;flex:1;min-height:0}
 .stl{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
@@ -599,8 +604,8 @@ const PHQ = (() => {
   .ncard{padding:14px 15px}
   .ring{width:96px}
   .ntxt li:nth-child(n+3){display:none}
-  .mixg{grid-template-columns:1fr}
-  .mixg .chip:nth-child(n+5){display:none}
+  .mixg{grid-template-columns:1fr 1fr;gap:5px}
+  .mixg .chip{padding:5px 7px;font-size:11px}
   .mix .chs{display:none}
   .di .du{display:none}
   .di{gap:8px;padding:4px 6px}.di .tm{width:36px;font-size:11.5px}
@@ -612,6 +617,7 @@ const PHQ = (() => {
   .bring,.bfire{padding:10px;gap:10px}.bring .rg{width:70px}.bring .rg b{font-size:18px}.flame{width:46px;height:46px}.flame .ic{width:42px;height:42px}.bfire .n{font-size:26px}
   .bring .sub,.bfire .sub{font-size:11px}
   .blist{grid-column:1/3}.tk{grid-template-columns:repeat(3,1fr)}.tki{padding:6px 8px;font-size:11.5px}
+  .ring .rt b{font-size:19px}
   .wz{grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr 1fr}.wk{grid-row:auto;grid-column:1/3}.wz>.glass{padding:10px 12px;gap:7px}.wbars{min-height:64px;max-height:80px}.wsay{font-size:12px}.moods button{max-height:34px;font-size:18px;border-radius:10px}.wnote{min-height:28px;font-size:12px}.wr .rw{padding:4px 8px;font-size:11.5px}.wr .rw .n{height:20px}.wb .cnt .lbl span{display:none}
   .stz{grid-template-columns:1fr}
   .stl{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px;padding:10px 12px}
@@ -635,7 +641,7 @@ const PHQ = (() => {
   <div class="glass strip rz" style="--d:4" id="strip"></div>
 </section>
 
-<section data-tab="Day" data-desc="Today from 06:00 to lights out. Done blocks fade, the glowing one is now. Tap a block to see exactly what to do.">
+<section data-tab="Day" data-desc="Today from wake-up to lights out. Done blocks fade, the glowing one is now. Tap a block to see exactly what to do.">
   <div class="dcols" id="dcols"></div>
 </section>
 
@@ -683,7 +689,7 @@ const PHQ = (() => {
       <div class="k">Your day</div>
       <div class="sr"><span>Wake up</span><span class="stp" data-f="wake"></span></div>
       <div class="sr"><span>Lights out</span><span class="stp" data-f="bed"></span></div>
-      <div class="sr"><span>Break after each activity</span><span class="stp" data-f="brk"></span></div>
+      <div class="sr"><span>Break after each study block</span><span class="stp" data-f="brk"></span></div>
       <div class="fitv" id="fitv"></div>
       <div class="sbtn"><button class="btn ghost" id="sadd">__I_target__ Add a block</button><button class="btn ghost" id="sshare">__I_out__ Move to iPad</button><button class="btn ghost" id="sreset">__I_reset__ Reset</button></div>
     </div>
@@ -705,7 +711,7 @@ function ciButtons(x, big) {
   const s = ST(x), B = (id, ic, txt, cls = "") => `<button class="btn ${cls}" data-ci="${id}">${icon(ic)} ${txt}</button>`;
   if (!s) return B("start", "play", "I started") + B("done", "check", "Already done", "ghost") + B("skip", "skip", "Skip", "ghost");
   if (s === "started") return B("done", "check", "Done!") + B("skip", "skip", "Skip", "ghost");
-  return `<span class="cist ${s}">${icon(stIcon(s))} ${esc(stLabel(x))}</span>` + B("undo", "info", "Undo", "ghost");
+  return `<span class="cist ${s}">${icon(stIcon(s))} ${esc(stLabel(x))}</span>` + B("undo", "undo", "Undo", "ghost");
 }
 function wireCI(root, x, after) { root.querySelectorAll("[data-ci]").forEach(b => b.onclick = e => { e.stopPropagation(); act(x, b.dataset.ci, e.clientX, e.clientY, after); }); }
 function blockSheet(x) { const h = PHQ.blockSheet(x); if (!tickable(x) || (N && N.sleep) || (N && N.L.rest)) return h; return h + `<div class="ci-box"><div class="k">Check in</div><div class="ci-row">${ciButtons(x)}</div></div>`; }
@@ -715,12 +721,12 @@ function openBlock(x, c) { _sheet(blockSheet(x), c); const v = $(".veil"); if (v
 /* quick check-in sheet: tap a tick box anywhere */
 function checkin(x) { const c = CAT[x.cat]; _sheet(`<div class="sh-top"><span class="sh-ic" style="--k:${c.c}">${icon(c.i)}</span><div><div class="sh-k">${hhmm(x.s)} – ${hhmm(x.e)}</div><h3>${esc(x.title)}${x.tag ? " · " + esc(x.tag) : ""}</h3></div></div><div class="ci-box"><div class="k">Check in</div><div class="ci-row">${ciButtons(x)}</div></div>`, c.c); wireCI($(".veil"), x, closeSheet); }
 function skipSheet(x, after) { const c = CAT[x.cat]; _sheet(`<div class="sh-top"><span class="sh-ic" style="--k:#ffb86b">${icon("skip")}</span><div><div class="sh-k">Skip ${esc(x.title)}?</div><h3>No stress. Why?</h3></div></div><p class="sub" style="margin:10px 0 12px">Be honest: it helps your buddy spot patterns. Skips don't count as done.</p><div class="ci-row">${REASONS.map(r => `<button class="btn ghost" data-r="${r}">${esc(r)}</button>`).join("")}</div>`, "#ffb86b");
-  $$(".veil [data-r]").forEach(b => b.onclick = e => { setState(clock(), x.id, "skipped", b.dataset.r); closeSheet(); const sc = score(clock()); say(pick(b.dataset.r === "Moved it" ? MSG.moved : MSG.skip), "meh"); refreshAll(); }); }
+  $$(".veil [data-r]").forEach(b => b.onclick = e => { if (b.dataset.r === "Other" && !$("#rother")) { b.insertAdjacentHTML("afterend", `<input class="wnote" id="rother" placeholder="Type the reason, then tap Other again" style="min-height:36px;flex-basis:100%">`); $("#rother").focus(); return; } const rs = b.dataset.r === "Other" ? ($("#rother").value.trim() || "Other") : b.dataset.r; setState(clock(), x.id, "skipped", rs); closeSheet(); const sc = score(clock()); say(pick(b.dataset.r === "Moved it" ? MSG.moved : MSG.skip), "meh"); refreshAll(); }); }
 function act(x, a, cx, cy, after) {
   if (a === "skip") { skipSheet(x); return; }
   if (a === "undo") { setState(clock(), x.id, ""); say("Undone. Tap again when you're ready.", ""); }
-  if (a === "start") { setState(clock(), x.id, "started"); say(pick(MSG.start).replace("{b}", x.title), "wow"); burst(cx || innerWidth / 2, cy || innerHeight / 2); }
-  if (a === "done") { setState(clock(), x.id, "done"); const sc = score(clock()); burst(cx || innerWidth / 2, cy || innerHeight / 2, sc.done === sc.total); say(sc.done === sc.total ? pick(MSG.full) : pick(MSG.tick), "wow"); }
+  if (a === "start") { setState(clock(), x.id, "started"); say(pick(MSG.start).replace("{b}", x.title), "joy"); burst(cx || innerWidth / 2, cy || innerHeight / 2); }
+  if (a === "done") { setState(clock(), x.id, "done"); const sc = score(clock()); burst(cx || innerWidth / 2, cy || innerHeight / 2, sc.done === sc.total); say(sc.done === sc.total ? pick(MSG.full) : pick(MSG.tick), sc.done === sc.total ? "wow" : "joy"); }
   if (after) after(); refreshAll();
 }
 function doTick(x) { checkin(x); }
@@ -756,7 +762,7 @@ function drawNow() {
   const order = ["claude", "bible", "chess", "poppy", "gym", "custom", "free"].filter(k => tot[k]);
   const items = order.map(k => [k, CAT[k].n.replace(" study", ""), k === "bible" ? cnt[k] + " × " + Math.round(tot[k] / cnt[k]) + " min" : durShort(tot[k])]);
   $("#mix").innerHTML = `<div class="k">${d !== clock() && N.sleep ? "Tomorrow" : "Today"} in time</div><div class="mixg">${items.map(([k, t, s], i) => `<span class="chip" data-k="${k}" style="--k:${CAT[k].c}">${icon(CAT[k].i)}<span>${esc(t)} · <b>${esc(s)}</b></span></span>`).join("")}</div>
-    <div class="chs" style="margin-top:auto;font-size:12px;color:#b4bbcf;display:flex;gap:7px;align-items:flex-start;cursor:pointer" id="chs"><span style="color:#7cc4ff;margin-top:1px">${icon("knight")}</span><span>${DL.rest ? `<b style="color:#7cc4ff">Chess today:</b> just for fun, if you feel like it.` : `<b style="color:#7cc4ff">Chess today, week ${ch.ab}:</b> ${esc(ch.puzzle)} puzzles · Chessable ${esc(ch.course)} · ${esc(ch.games)}`}</span></div>`;
+    <div class="chs" style="margin-top:auto;font-size:12px;color:#b4bbcf;display:flex;gap:7px;align-items:flex-start;cursor:pointer" id="chs"><span style="color:#7cc4ff;margin-top:1px">${icon("knight")}</span><span>${DL.rest ? `<b style="color:#7cc4ff">Chess today:</b> just for fun, if you feel like it.` : `<b style="color:#7cc4ff">Chess ${d !== clock() && N.sleep ? "tomorrow" : "today"}, week ${ch.ab}:</b> ${esc(ch.puzzle)} puzzles · Chessable ${esc(ch.course)} · ${esc(ch.games)}`}</span></div>`;
   $$("#mix .chip").forEach(c => c.onclick = () => { const k = c.dataset.k, bl = DL.filter(y => y.cat === k); sheet(`<div class="sh-top"><span class="sh-ic" style="--k:${CAT[k].c}">${icon(CAT[k].i)}</span><div><div class="sh-k">Today</div><h3>${CAT[k].n} · ${dur(tot[k])}</h3></div></div><ul class="sh-list" style="margin-top:12px">${bl.map(y => `<li>${icon("clock")}<span><b style="color:#fff">${hhmm(y.s)} – ${hhmm(y.e)}</b> · ${esc(y.title)} · ${esc(y.sub)}</span></li>`).join("")}</ul>`, CAT[k].c); });
   const cs = $("#chs"); if (cs) cs.onclick = () => { const y = DL.find(z => z.cat === "chess"); if (y) openBlock(y, CAT.chess.c); };
   // strip
@@ -772,6 +778,8 @@ function drawNow() {
 function drawDay() {
   const n = now(clock()), L = n.L, half = Math.ceil(L.length / 2);
   const D = doneOn(clock()), G = logOn(clock());
+  const ow = $("#dover"); if (ow) ow.outerHTML = "";
+  if (L.over) $("#dcols").insertAdjacentHTML("beforebegin", `<div id="dover" class="dover" onclick="PHQgo(5)">${icon("warn")} This day runs ${dur(L.over)} past lights out (${L.S.bed}). Tap to fix it in Settings.</div>`);
   const row = (y, i) => { const c = C(y), past = !n.sleep && y.e <= n.m, cur = i === n.i; return `<div class="di ${past ? "past" : ""} ${tickable(y) && !(G[y.id]) ? "undone" : ""} ${D.includes(y.id) ? "ticked" : ""} ${(G[y.id] || {}).s === "skipped" ? "skipd" : ""} ${cur ? "cur" : ""} ${y.cat === "rest" && !cur ? "brk" : ""}" data-i="${i}" style="--k:${c.c}"><span class="tm">${hhmm(y.s)}</span><span class="ib">${icon(c.i)}</span><span class="tx"><b>${y.cat === "rest" && !cur ? esc(y.title + " · " + durShort(y.e - y.s)) : esc(y.title)}</b><span>${esc(y.sub)}</span></span><span class="du">${durShort(y.e - y.s)}</span>${tickable(y) ? `<span class="tick ${(G[y.id] || {}).s || ""}" data-t="${i}" role="button" aria-label="Check in: ${esc(y.title)}">${icon(stIcon((G[y.id] || {}).s))}</span>` : ""}</div>`; };
   const col = (lbl, arr, off) => `<div class="glass dcol rz" style="--d:${off ? 1 : 0}"><div class="k">${lbl}</div><div class="dl">${arr.map((y, j) => row(y, j + off)).join("")}</div></div>`;
   $("#dcols").innerHTML = col("Morning", L.slice(0, half), 0) + col("Afternoon + evening", L.slice(half), half);
@@ -799,14 +807,14 @@ function drawTimer() {
   $("#tarc").style.strokeDashoffset = 552.9 * (1 - left / total);
   $("#fl").style.setProperty("--k", S.mode === "break" ? "#6fe3c5" : "#8be9d6");
   $("#tgo").innerHTML = S.run ? icon("pause") + " Pause" : icon("play") + (left < total ? " Resume" : " Start");
-  const r = rounds(); $$("#rd i").forEach((i, k) => i.classList.toggle("on", k < r)); $("#rdn").textContent = r + " of 4 rounds done today";
+  const r = rounds(); $$("#rd i").forEach((i, k) => i.classList.toggle("on", k < r)); const cm = day(clock()).filter(y => y.cat === "claude").reduce((a, y) => a + y.e - y.s, 0), want = Math.max(1, Math.round(cm / 50)); $("#rdn").textContent = r + " of " + want + " Claude rounds today (50 min each)";
   $$("#tpre button").forEach(b => b.classList.toggle("on", +b.dataset.m === S.len)); segPill($("#tpre"));
 }
 $("#tgo").onclick = () => { if (S.run) { S.left = Math.max(0, (S.end - Date.now()) / 1000); S.run = false; } else { S.end = Date.now() + S.left * 1000; S.run = true; } save(S); drawTimer(); };
 $("#trs").innerHTML = icon("reset"); $("#trs").onclick = () => { S = { mode: "focus", len: S.len, left: S.len * 60, end: 0, run: false }; save(S); drawTimer(); };
 $$("#tpre button").forEach(b => b.onclick = () => { const len = +b.dataset.m; S = { mode: "focus", len, left: len * 60, end: 0, run: false }; save(S); drawTimer(); });
 function drawFocusOn() {
-  const n = now(clock()); let x = n.cur; if (!["claude", "chess", "poppy", "bible"].includes(x.cat)) x = (n.L.slice(Math.max(0, n.i)).find(y => ["claude", "chess", "poppy"].includes(y.cat))) || x;
+  const n = now(clock()); const dn = doneOn(clock()); let x = n.cur; if (!["claude", "chess", "poppy", "bible"].includes(x.cat) || dn.includes(x.id)) x = (n.L.slice(Math.max(0, n.i)).find(y => ["claude", "chess", "poppy"].includes(y.cat) && !dn.includes(y.id) && y !== n.cur)) || x;
   const c = C(x); $("#fon").style.setProperty("--k", c.c);
   $("#fon").innerHTML = `<div class="k" style="color:${c.c}">${x === n.cur ? "Focus on now" : "Next focus block · " + hhmm(x.s)}</div><div class="h3" style="font-size:18px">${esc(x.title)}</div><div class="sub" style="color:${c.c};font-weight:700">${esc(x.sub)}</div><ul>${x.what.slice(0, 3).map(w => `<li>${icon("check")}<span>${esc(w)}</span></li>`).join("")}</ul>`;
 }
@@ -853,11 +861,11 @@ function drawBuddy() {
   $("#bud").innerHTML = `<div class="k">Your buddy</div><div class="orb ${md}" id="orb"><div class="eyes"><i></i><i></i></div><div class="mouth"></div></div><div class="bubble" id="bubble">${esc(txt)}</div>
     <div class="acts">${sc.rest ? "" : `<button class="btn" id="bnext">${icon("check")} Check in now</button>`}<button class="btn ghost" id="bcheer">${icon("spark")} Hype me up</button></div>`;
   $("#orb").onclick = () => { $("#orb").classList.add("pop"); setTimeout(() => $("#orb").classList.remove("pop"), 700); };
-  $("#bcheer").onclick = e => { const H = ["You said you'd do it. Now do it. You've got this.", "Every block you finish is a vote for who you want to be.", "Small wins every day beat big plans. Go get the next one.", "Future you is already proud. Don't let him down.", "Champions do the boring stuff on the days they don't feel like it."]; say(pick(H), "wow"); burst(e.clientX, e.clientY); };
+  $("#bcheer").onclick = e => { const H = ["You said you'd do it. Now do it. You've got this.", "Every block you finish is a vote for who you want to be.", "Small wins every day beat big plans. Go get the next one.", "Future you is already proud. Don't let him down.", "Champions do the boring stuff on the days they don't feel like it."]; say(pick(H), "joy"); burst(e.clientX, e.clientY); };
   const bn = $("#bnext"); if (bn) bn.onclick = () => { const n2 = now(clock()), G2 = logOn(clock()), T2 = score(clock()).T || [], cur = T2.find(y => y.s <= n2.m && n2.m < y.e && !(G2[y.id] && G2[y.id].s !== "started")) || T2.find(y => G2[y.id] && G2[y.id].s === "started") || T2.find(y => !G2[y.id]); if (cur) checkin(cur); else say("All checked in already. Legend.", "wow"); }; if (0) bn.onclick = () => $("#blist .tki:not(.on)") ? $("#blist .tki:not(.on)").animate([{ transform: "scale(1)" }, { transform: "scale(1.08)" }, { transform: "scale(1)" }], { duration: 500, easing: "cubic-bezier(.34,1.56,.64,1)" }) : say("All done already. Legend.", "wow");
   // today ring
   const R = 40, L = 2 * Math.PI * R, fr = sc.rest ? 0 : sc.frac;
-  $("#bring").innerHTML = `<div class="rg"><svg viewBox="0 0 96 96"><defs><linearGradient id="rgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be9d6"/><stop offset="1" stop-color="#b49cff"/></linearGradient></defs><circle cx="48" cy="48" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/><circle class="ra" cx="48" cy="48" r="${R}" fill="none" stroke="url(#rgg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.4s var(--ease)"/></svg><div><b>${sc.rest ? "—" : sc.done + "/" + sc.total}</b><span>TODAY</span></div></div>
+  $("#bring").innerHTML = `<div class="rg"><svg viewBox="0 0 96 96"><defs><linearGradient id="rgg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8be9d6"/><stop offset="1" stop-color="#b49cff"/></linearGradient></defs><circle cx="48" cy="48" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="9"/><circle class="ra" cx="48" cy="48" r="${R}" fill="none" stroke="url(#rgg)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${L}" stroke-dashoffset="${L}" style="transition:stroke-dashoffset 1.4s var(--ease)"/></svg><div><b>${sc.rest ? "—" : sc.done + "/" + sc.total}</b><span>DONE</span></div></div>
     <div><div class="k">Today</div><div class="h3">${sc.rest ? "Chill day" : Math.round(fr * 100) + "% done"}</div><div class="sub">${sc.rest ? "No tracking on Sundays." : fr >= PHQ.GOOD ? "Streak day locked in." : "Tick " + Math.max(0, Math.ceil(PHQ.GOOD * sc.total) - sc.done) + " more to keep the streak."}</div></div>`;
   PHQ.later(() => { const a = $("#bring .ra"); if (a) a.style.strokeDashoffset = fr ? L * (1 - fr) : L; if (!fr) a.style.opacity = 0; });
   $("#bfire").innerHTML = `<div class="flame ${st.streak ? "" : "cold"}">${icon("flame")}</div><div style="min-width:0;flex:1"><div class="n">${st.streak}</div><div class="sub">day streak · best ${st.best}</div>
@@ -867,7 +875,7 @@ function drawBuddy() {
   const n0 = clock(), ws = weekStart(n0), wk = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(ws, i));
   const D = doneOn(n0), G = logOn(n0), T = sc.T || [], nm = n0.getHours() * 60 + n0.getMinutes();
   $("#blist").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div class="k">${sc.rest ? "Nothing to check in today" : "Check in: tap a block"}</div><span class="mute" style="font-size:11.5px">${sc.rest ? "" : `<b style="color:#a6ef7f">${sc.done} done</b> · <b style="color:#7cc4ff">${sc.started} going</b> · <b style="color:#ffb86b">${sc.skipped} skipped</b> · +10 XP each`}</span></div>
-    <div class="tk">${sc.rest ? `<div class="sub" style="grid-column:1/-1">Enjoy your Sunday. Tracking starts again on Monday.</div>` : T.map((x, i) => `<div class="tki ${(G[x.id] || {}).s || ""} ${D.includes(x.id) ? "on" : ""} ${!G[x.id] && x.e <= nm ? "miss" : ""}" data-i="${i}" style="--k:${CAT[x.cat].c}"><span class="bx">${icon(stIcon((G[x.id] || {}).s))}</span><span>${esc(x.title.replace(" + analysis", ""))}${x.tag ? " " + x.tag.split(" of")[0] : ""}</span></div>`).join("")}</div>
+    <div class="tk">${sc.rest ? `<div class="sub" style="grid-column:1/-1">Enjoy your Sunday. Tracking starts again on Monday.</div>` : T.map((x, i) => `<div class="tki ${(G[x.id] || {}).s || ""} ${D.includes(x.id) ? "on" : ""} ${!G[x.id] && x.e <= nm ? "miss" : ""}" data-i="${i}" style="--k:${CAT[x.cat].c}"><span class="bx">${icon(stIcon((G[x.id] || {}).s))}</span><span>${esc(x.title.replace(" + analysis", ""))}${x.tag && T.filter(z => z.title === x.title).length > 1 ? " " + x.tag.split(" of")[0] : ""}</span></div>`).join("")}</div>
     <div class="wkd">${wk.map(d => { const s = score(d), td = PHQ.dkey(d) === PHQ.dkey(n0); return `<i class="${td ? "td" : ""} ${s.rest ? "chill" : ""}" title="${DOW3[d.getDay()]}">${s.rest ? "" : `<u style="height:${Math.round(s.frac * 100)}%"></u>`}<b>${s.rest ? "chill" : DOW3[d.getDay()]}</b></i>`; }).join("")}</div>`;
   $$("#blist .tki").forEach(el => el.onclick = () => checkin(T[+el.dataset.i]));
 }
@@ -895,13 +903,13 @@ function drawWins() {
   $("#wnight").innerHTML = `<div class="k">How did today go?</div><div class="moods">${MOODS.map((m, i) => `<button data-m="${i}" class="${X.mood === i ? "on" : ""}" aria-label="Mood ${i + 1} of 5">${m}</button>`).join("")}</div>
     <textarea class="wnote" id="wnote" rows="2" placeholder="One line: what went well, what to fix tomorrow">${esc(X.note || "")}</textarea>
     <div class="mhist">${last.map(([d, m]) => `<span>${m != null ? MOODS[m] : "·"}<br>${d}</span>`).join("")}</div>`;
-  $$("#wnight [data-m]").forEach(b => b.onclick = e => { setDayExtra(clock(), { mood: +b.dataset.m }); if (+b.dataset.m >= 3) burst(e.clientX, e.clientY); say(+b.dataset.m >= 3 ? "Love that. Same energy tomorrow." : "Rough one. Tomorrow is a clean slate. Rest well.", +b.dataset.m >= 3 ? "wow" : "meh"); drawWins(); });
+  $$("#wnight [data-m]").forEach(b => b.onclick = e => { setDayExtra(clock(), { mood: +b.dataset.m }); if (+b.dataset.m >= 3) burst(e.clientX, e.clientY); say(+b.dataset.m >= 3 ? "Love that. Same energy tomorrow." : "Rough one. Tomorrow is a clean slate. Rest well.", +b.dataset.m >= 3 ? "joy" : "meh"); drawWins(); });
   $("#wnote").onchange = e => setDayExtra(clock(), { note: e.target.value.trim() });
   // water + sleep
   const wat = X.water || 0, sl = X.sleep != null ? X.sleep : null, want = Math.round((toMin(settings().wake) + 1440 - toMin(settings().bed)) % 1440 / 30) * 30;
   $("#wbody").innerHTML = `<div class="k">Body</div>
     <div class="cnt"><span class="ibox" style="--k:#7cc4ff">${icon("drop")}</span><div class="lbl"><b>Water · ${wat}/8</b><span>Tap a glass</span></div><div class="glasses">${Array.from({ length: 8 }, (_, i) => `<i data-w="${i + 1}" class="${i < wat ? "f" : ""}"></i>`).join("")}</div></div>
-    <div class="cnt"><span class="ibox" style="--k:#8a8ff0">${icon("moon")}</span><div class="lbl"><b>Sleep last night</b><span>Plan: ${dur(want)}</span></div><div class="stp"><button data-s="-30" aria-label="Less sleep">−</button><b>${sl == null ? "—" : durShort(sl)}</b><button data-s="30" aria-label="More sleep">+</button></div></div>`;
+    <div class="cnt"><span class="ibox" style="--k:#8a8ff0">${icon("moon")}</span><div class="lbl"><b>Sleep last night</b><span>Plan: ${dur(want)}</span></div><div class="stp"><button data-s="-30" aria-label="Less sleep">−</button><b>${sl == null ? "Tap +" : durShort(sl)}</b><button data-s="30" aria-label="More sleep">+</button></div></div>`;
   $$("#wbody [data-w]").forEach(g => g.onclick = e => { const v = +g.dataset.w === wat ? wat - 1 : +g.dataset.w; setDayExtra(clock(), { water: v }); if (v === 8) { burst(e.clientX, e.clientY); say("8 glasses! Hydrated legend.", "wow"); } drawWins(); });
   $$("#wbody [data-s]").forEach(b => b.onclick = () => { const cur = sl == null ? want : sl; setDayExtra(clock(), { sleep: Math.max(0, Math.min(720, cur + (sl == null ? 0 : +b.dataset.s))) }); drawWins(); });
   // rewards
