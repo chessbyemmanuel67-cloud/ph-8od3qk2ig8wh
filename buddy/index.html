@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buddy</title>
+<meta name="apple-mobile-web-app-title" content="Buddy">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<script>
+/* Opened from the home screen (?go): straight to Buddy. Opened by hand: show how to add it. */
+var APP = "https://claude.ai/artifact/8UHGUwNK9Z4eg19hz9Z5wN";
+if (/[?&]go\b/.test(location.search)) location.replace(APP);
+else history.replaceState(null, "", "?go"); /* so the icon that gets saved carries ?go */
+</script>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:32px 24px;background:radial-gradient(120% 80% at 50% 0,#2b1b6b 0,#0b0917 60%,#07060f 100%);color:#fff;font:17px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{width:100%;max-width:400px;text-align:center}
+img{width:132px;height:132px;border-radius:30px;box-shadow:0 24px 60px -18px rgba(124,92,255,.75)}
+h1{font-size:34px;line-height:1.1;letter-spacing:-.02em;margin:26px 0 8px}
+p{margin:0 0 26px;color:#c9c3e6}
+ol{list-style:none;margin:0 0 28px;padding:0;text-align:left;display:grid;gap:14px}
+li{display:flex;gap:14px;align-items:baseline}li span{flex:none;width:26px;color:#ffc94d;font-weight:700;font-size:20px;text-align:center}
+a{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;background:#fff;color:#1b1147;font-weight:650;text-decoration:none}
+</style></head>
+<body><main><img src="icon-512.png" alt="Buddy logo"><h1>Put Buddy on your home screen</h1><p>Your logo comes with it.</p>
+<ol><li><span>1</span><div>Tap <b>Share</b> in Safari.</div></li><li><span>2</span><div>Tap <b>View More</b>, then <b>Add to Home Screen</b>.</div></li><li><span>3</span><div>Turn <b>Open as Web App</b> off, then tap <b>Add</b>.</div></li></ol>
+<a href="https://claude.ai/artifact/8UHGUwNK9Z4eg19hz9Z5wN">Open Buddy now</a></main></body></html>
